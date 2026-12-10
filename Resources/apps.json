@@ -1,0 +1,183 @@
+{
+  "presets": {
+    "all": {
+      "label": "Chọn hết phần mềm",
+      "label_en": "Select all apps"
+    },
+    "none": {
+      "label": "Bỏ chọn",
+      "label_en": "Clear"
+    }
+  },
+  "items": [
+    {
+      "id": "WINRAR",
+      "name": "WinRAR",
+      "group": "app",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "WinRAR 5.91 Full\\rarreg.key"
+      ],
+      "variants": [
+        {
+          "label": "WinRaR 6.21 x64",
+          "file": "WinRAR 5.91 Full\\WinRaR 6.21 x64.exe"
+        },
+        {
+          "label": "WinRAR 5.91 x64",
+          "file": "WinRAR 5.91 Full\\WinRAR 5.91 x64.exe"
+        },
+        {
+          "label": "WinRAR 5.91 x86",
+          "file": "WinRAR 5.91 Full\\WinRAR 5.91 x86.exe"
+        }
+      ],
+      "type": "exe",
+      "args": "/S",
+      "postCopy": [
+        {
+          "source": "rarreg.key",
+          "destDirs": [
+            "C:\\Program Files\\WinRAR",
+            "C:\\Program Files (x86)\\WinRAR"
+          ]
+        }
+      ],
+      "checkPaths": [
+        "C:\\Program Files\\WinRAR\\WinRAR.exe",
+        "C:\\Program Files (x86)\\WinRAR\\WinRAR.exe"
+      ]
+    },
+    {
+      "id": "ZALO",
+      "name": "Zalo PC",
+      "group": "app",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "ZaloSetup*.exe"
+      ],
+      "type": "exe",
+      "installer": "ZaloSetup*.exe",
+      "args": "/S",
+      "checkPaths": [
+        "%LocalAppData%\\Programs\\Zalo\\Zalo.exe"
+      ]
+    },
+    {
+      "id": "CHROME",
+      "name": "Google Chrome",
+      "group": "app",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "ChromeStandaloneSetup*.exe",
+        "ChromeSetup.exe"
+      ],
+      "type": "chrome",
+      "offlineInstaller": "ChromeStandaloneSetup*.exe",
+      "onlineInstaller": "ChromeSetup.exe",
+      "args": "/silent /install",
+      "checkPaths": [
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
+      ]
+    },
+    {
+      "id": "FOXIT",
+      "name": "Foxit Reader 9.6",
+      "group": "app",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "Foxit*Setup*.exe"
+      ],
+      "type": "exe",
+      "installer": "Foxit*Setup*.exe",
+      "args": "/VERYSILENT /NORESTART",
+      "checkPaths": [
+        "C:\\Program Files (x86)\\Foxit Software\\Foxit Reader\\FoxitReader.exe",
+        "C:\\Program Files (x86)\\Foxit Software\\Foxit PDF Reader\\FoxitPDFReader.exe",
+        "C:\\Program Files\\Foxit Software\\Foxit PDF Reader\\FoxitPDFReader.exe"
+      ]
+    },
+    {
+      "id": "ULTRAVIEWER",
+      "name": "UltraViewer 6.6",
+      "group": "app",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "UltraViewer_setup*.exe"
+      ],
+      "type": "exe",
+      "installer": "UltraViewer_setup*.exe",
+      "args": "/VERYSILENT /NORESTART",
+      "checkPaths": [
+        "C:\\Program Files (x86)\\UltraViewer\\UltraViewer_Desktop.exe",
+        "C:\\Program Files\\UltraViewer\\UltraViewer_Desktop.exe"
+      ]
+    },
+    {
+      "id": "UNIKEY",
+      "name": "UniKey 4.6",
+      "group": "app",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "Unikey 4.6 RC2-230919-win64"
+      ],
+      "type": "unikey",
+      "installer": "UniKeyNT.exe",
+      "targetDir": "C:\\Unikey",
+      "checkPaths": [
+        "C:\\Unikey\\UniKeyNT.exe"
+      ]
+    },
+    {
+      "id": "SYSTEM_TWEAKS",
+      "name": "Tắt Sleep & Hiện This PC",
+      "name_en": "Disable Sleep & Show This PC",
+      "group": "system",
+      "phase": "main",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "type": "system_tweaks"
+    },
+    {
+      "id": "PURGE_OFFICE_OEM",
+      "name": "Gỡ Office cài sẵn (OEM / Microsoft 365)",
+      "name_en": "Remove Pre-installed Office (OEM / Microsoft 365)",
+      "group": "system",
+      "phase": "end",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "type": "purge_office_oem"
+    },
+    {
+      "id": "OFFICE2016",
+      "name": "Office 2016 Pro (64-bit)",
+      "group": "app",
+      "phase": "end",
+      "defaultChecked": false,
+      "presets": ["all"],
+      "copy": [
+        "Office-2016-pro-64bit"
+      ],
+      "type": "office",
+      "installer": "Office-2016-pro-64bit\\setup.exe",
+      "msp": "Office-2016-pro-64bit\\tudong.MSP",
+      "checkPaths": [
+        "C:\\Program Files\\Microsoft Office\\Office16\\WINWORD.EXE",
+        "C:\\Program Files (x86)\\Microsoft Office\\Office16\\WINWORD.EXE"
+      ]
+    }
+  ]
+}
