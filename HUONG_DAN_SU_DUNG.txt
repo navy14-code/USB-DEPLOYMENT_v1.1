@@ -1,0 +1,131 @@
+========================================================================
+             HƯỚNG DẪN SỬ DỤNG CÔNG CỤ USB DEPLOYMENT (usb.exe)
+========================================================================
+
+1. GIỚI THIỆU CHUNG
+-------------------
+usb.exe là công cụ hỗ trợ kỹ thuật viên cài đặt nhanh phần mềm, font chữ,
+bỏ qua bước thiết lập ban đầu Windows (OOBE / Sysprep) và cài driver
+máy in USB kèm in thử nghiệm (Test Page).
+
+Công cụ hỗ trợ chuyển đổi ngôn ngữ giao diện Tiếng Việt / Tiếng Anh bằng
+nút [ VI | EN ] ở góc trên bên phải trên các màn hình.
+
+
+2. CẤU TRÚC THƯ MỤC TRÊN USB
+----------------------------
+Đặt file usb.exe nằm cùng cấp với thư mục SETUP:
+  - usb.exe
+  - SETUP\    (chứa các bộ cài .exe, .msi, thư mục font .ttf/.otf...)
+
+Lưu ý:
+  - Ngoài danh sách phần mềm mặc định, công cụ tự động quét các thư mục
+    và file .exe / .msi mới chép thêm vào trong SETUP\.
+  - Ứng dụng tự động yêu cầu quyền Administrator khi chạy.
+
+
+3. CÁCH MỞ ỨNG DỤNG KHI CẮM USB (TERMINAL & DESKTOP)
+----------------------------------------------------
+A. Khi đang ở màn hình thiết lập Windows (OOBE / mới cài Win xong):
+  1. Nhấn tổ hợp phím Shift + F10 (một số laptop nhấn Fn + Shift + F10)
+     để mở cửa sổ Terminal (Command Prompt).
+  2. Chạy một trong hai cách sau:
+     - Cách 1 (Khuyên dùng - tự tìm đúng ổ USB không cần dò ký tự ổ):
+       for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\usb.exe %d:\usb.exe
+     - Cách 2 (Chuyển trực tiếp sang ổ USB, ví dụ ổ D: hoặc E:):
+       + Kiểm tra ký tự ổ USB:  wmic logicaldisk get name,volumename
+       + Chạy file (ví dụ ổ D):  D:\usb.exe
+
+B. Khi đã vào Windows Desktop:
+  - Mở trực tiếp: Vào ổ USB và nhấp đúp usb.exe.
+  - Hoặc mở qua Terminal (CMD / PowerShell):
+      + CMD:         D:\usb.exe           (thay D bằng ký tự ổ USB)
+      + PowerShell:  & "D:\usb.exe"
+
+C. Tham số dòng lệnh hỗ trợ (tùy chọn):
+  - usb.exe --lang=vi   (hoặc --vi) : Mở sẵn giao diện Tiếng Việt
+  - usb.exe --lang=en   (hoặc --en) : Mở sẵn giao diện Tiếng Anh
+
+
+4. HƯỚNG DẪN CÀI ĐẶT PHẦN MỀM (LUỒNG CHÍNH)
+-------------------------------------------
+Bước 1: Mở usb.exe theo mục 3 ở trên.
+
+Bước 2: Tích chọn các mục cần cài:
+  - Nhóm PHẦN MỀM: Tích từng phần mềm hoặc bấm [Chọn hết phần mềm].
+    Có thể gõ vào ô "Tìm kiếm phần mềm..." (hỗ trợ tìm không dấu).
+  - Nhóm TÙY CHỌN HỆ THỐNG:
+    + Bypass Windows (OOBE): Tích nếu cần chạy Sysprep bỏ qua OOBE và
+      tự động cài đặt sau khi máy khởi động lại. Nút chính sẽ chuyển
+      sang màu cam [Sysprep & Khởi động lại] và hỏi xác nhận trước khi chạy.
+    + Cài đặt máy in: Tích sẵn nếu máy cần cài máy in USB sau khi cài
+      xong phần mềm (ở cuối Stage 2 sẽ tự mở màn hình máy in thay vì
+      đếm ngược tự đóng).
+
+Bước 3: Copy sang ổ cứng & Rút USB an toàn (Stage 1):
+  - Sau khi bấm [Bắt đầu cài], công cụ chép các bộ cài đã chọn và bản
+    sao usb.exe tạm sang C:\SetupTemp.
+  - Khi màn hình báo xanh "Hoàn tất sao chép! Có thể rút USB" và đếm
+    ngược 15 giây, bạn có thể rút USB ngay để cắm sang máy khác. Cửa sổ
+    sẽ tự đóng ngay khi rút USB hoặc hết 15 giây.
+
+Bước 4: Cài đặt tự động & Dọn dẹp (Stage 2):
+  - Phần mềm tự chạy từ C:\SetupTemp để cài đặt từng mục.
+  - Khi xong hết và không có lỗi:
+    + Nếu có tích "Cài đặt máy in": tự động mở màn hình Cài đặt máy in.
+    + Nếu không tích: đếm ngược 10 giây rồi tự đóng. Trong lúc này vẫn
+      có thể bấm nút icon máy in ở góc trái dưới để dừng đếm ngược và
+      cài máy in ngay (hoặc bấm [Xem báo cáo]).
+  - Sau khi đóng cửa sổ kết quả (không có lỗi), thư mục C:\SetupTemp và
+    usb.exe tạm được tự động xóa sạch.
+  - Nếu có mục thất bại/lỗi, C:\SetupTemp được giữ lại và hiện nút
+    [Thử lại mục lỗi] hoặc [Mở thư mục cài] để xử lý.
+
+
+5. HƯỚNG DẪN CÀI ĐẶT MÁY IN (USB & MẠNG LAN IP) & IN THỬ
+---------------------------------------------------------
+Có 2 cách mở màn hình Cài đặt máy in:
+  - Bấm nút icon máy in ở góc trái dưới trên màn hình chính (dùng khi
+    máy đã có sẵn Windows/phần mềm và chỉ cần cài máy in), HOẶC
+  - Tích sẵn "Cài đặt máy in" / bấm icon máy in ở cuối Stage 2 (chạy
+    ngay từ ổ cứng mà không cần cắm lại USB).
+
+Chọn chế độ ở thanh trên cùng: [Máy in USB] hoặc [Mạng LAN (IP)].
+
+Quy trình 4 bước:
+  1. Phát hiện máy in:
+     - Chế độ USB: Cắm cáp USB và bật nguồn máy in (tự quét mỗi 2,5 giây
+       hoặc bấm [Quét lại USB]).
+     - Chế độ Mạng LAN (IP): Hệ thống tự quét cổng 9100, WS-Discovery,
+       mDNS và đọc tên SNMP (hỗ trợ cả IPv4, IPv6 và hàng đợi WSD) trong
+       mạng nội bộ, hoặc gõ thẳng IP vào ô "IP:" rồi bấm [Kiểm tra IP].
+  2. Kiểm tra trạng thái:
+     - Nếu Windows đã có sẵn driver / hàng đợi: bấm [Đặt mặc định & In thử]
+       để test ngay, hoặc bấm [Tìm kiếm driver] để tải bản đầy đủ.
+     - Nếu chưa có driver: mã máy tự điền vào ô "Mã máy in". Nếu không
+       đọc được (USB Printing Support hoặc máy LAN tắt SNMP), hãy gõ đúng
+       tên in trên thân máy vào ô "Mã máy in".
+  3. Tạo cổng & Cài driver:
+     - Bấm [Tìm kiếm] (hoặc nhấn Enter trong ô Mã máy in) để mở trang
+       tìm driver. Khi tải xong vào Downloads (.exe, .msi, .zip, .rar,
+       .7z, .inf), công cụ tự động giải nén và chạy bộ cài (riêng chế độ
+       LAN tự tạo Standard TCP/IP Port IP_<IP>:9100 và gắn driver .inf
+       vào cổng đó).
+     - Lưu ý với file .rar / .7z: máy cần có sẵn WinRAR hoặc 7-Zip.
+     - Hoặc bấm [Chọn tệp từ máy...] để chọn trực tiếp file có sẵn.
+  4. Nghiệm thu:
+     - Đặt làm máy in mặc định trong Windows và gửi lệnh in Windows Test
+       Page để kiểm tra bản in trước khi bàn giao.
+
+
+6. FILE NHẬT KÝ & BÁO CÁO (TRÊN MÁY KHÁCH)
+------------------------------------------
+  - C:\SetupReport.txt  : Báo cáo tóm tắt kết quả từng phần mềm khi cửa
+                          sổ kết quả đang mở (bấm [Xem báo cáo] để đọc).
+  - C:\SetupInstall.log : Nhật ký chi tiết quá trình cài đặt.
+  - Lưu ý dọn dẹp: Khi tất cả các mục cài thành công và đóng cửa sổ
+    kết quả, toàn bộ phần đã copy lên máy (C:\SetupTemp, usb.exe tạm,
+    SetupConfig.json, file tạm Sysprep) sẽ được tự động xóa sạch.
+    SetupReport.txt và SetupInstall.log được giữ lại để tra cứu.
+    Nếu có mục lỗi, hệ thống sẽ hỏi xác nhận trước khi dọn.
+========================================================================
