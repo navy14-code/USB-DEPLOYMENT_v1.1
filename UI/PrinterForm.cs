@@ -303,6 +303,12 @@ namespace USBDeploy.UI
                     ? printers[selectedIdx] : null;
             };
 
+            Func<string, string> formatDisplayIp = ip =>
+            {
+                if (string.IsNullOrEmpty(ip)) return "";
+                return ip.IndexOf(':') >= 0 ? "IPv6" : ip;
+            };
+
             Action populateLanCombo = () =>
             {
                 suppressComboEvent = true;
@@ -313,7 +319,9 @@ namespace USBDeploy.UI
                     {
                         string lblName = !string.IsNullOrEmpty(p.ModelName) ? p.ModelName : L.T("prt.lan_item_unknown");
                         string suffix = p.HasInstalledPrinter ? " [" + L.T("prt.lan_item_installed") + "]" : "";
-                        cmbLanDevices.Items.Add(p.IpAddress + " — " + lblName + suffix);
+                        bool isV6 = !string.IsNullOrEmpty(p.IpAddress) && p.IpAddress.IndexOf(':') >= 0;
+                        string itemTxt = isV6 ? (lblName + " (IPv6)" + suffix) : (p.IpAddress + " — " + lblName + suffix);
+                        cmbLanDevices.Items.Add(itemTxt);
                     }
                     if (lanPrinters.Count > 0 && lanSelectedIdx >= 0 && lanSelectedIdx < lanPrinters.Count)
                         cmbLanDevices.SelectedIndex = lanSelectedIdx;
@@ -554,19 +562,20 @@ namespace USBDeploy.UI
                 }
                 else if (lanUnreachable)
                 {
+                    string dispIp = formatDisplayIp(cur.IpAddress);
                     topBar.BackColor = Color.FromArgb(220, 38, 38);
                     picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(220, 38, 38), 36);
                     setStepState(0, "doing");
                     setStepState(1, "idle");
                     setStepState(2, "idle");
                     setStepState(3, "idle");
-                    lblDevName.Text = cur.IpAddress;
+                    lblDevName.Text = dispIp;
                     lblDevTag.Text = L.T("prt.lan_offline_tag");
                     lblDevTag.BackColor = Color.FromArgb(220, 38, 38);
-                    lblDevSub.Text = L.F("prt.lan_offline_sub", cur.IpAddress);
-                    lblActTitle.Text = L.T("prt.lan_offline_tag") + " (" + cur.IpAddress + ")";
+                    lblDevSub.Text = L.F("prt.lan_offline_sub", dispIp);
+                    lblActTitle.Text = L.T("prt.lan_offline_tag") + " (" + dispIp + ")";
                     lblActTitle.ForeColor = Color.FromArgb(185, 28, 28);
-                    lblActDesc.Text = L.F("prt.lan_offline_sub", cur.IpAddress);
+                    lblActDesc.Text = L.F("prt.lan_offline_sub", dispIp);
                     pnlModelBox.Visible = false;
                     btnPrimary.Visible = false;
                     btnSecondary.Visible = false;
@@ -593,7 +602,7 @@ namespace USBDeploy.UI
                     }
                     else if (isLanMode)
                     {
-                        lblDevSub.Text = L.F("prt.lan_ready_sub", cur.InstalledPrinterName, cur.IpAddress);
+                        lblDevSub.Text = L.F("prt.lan_ready_sub", cur.InstalledPrinterName, formatDisplayIp(cur.IpAddress));
                     }
                     else
                     {
@@ -614,7 +623,7 @@ namespace USBDeploy.UI
                     setStepState(1, "done");
                     setStepState(2, "doing");
                     setStepState(3, "idle");
-                    lblDevName.Text = isLanMode ? L.F("prt.lan_nosnmp_name", cur.IpAddress) : L.T("prt.dev_unknown");
+                    lblDevName.Text = isLanMode ? L.F("prt.lan_nosnmp_name", formatDisplayIp(cur.IpAddress)) : L.T("prt.dev_unknown");
                     lblDevTag.Text = L.T("prt.tag_unknown");
                     lblDevTag.BackColor = Color.FromArgb(217, 119, 6);
                     lblDevSub.Text = isLanMode ? L.T("prt.lan_nosnmp_sub") : L.T("prt.dev_unknown_sub");
@@ -627,16 +636,17 @@ namespace USBDeploy.UI
                 }
                 else
                 {
+                    string dispIp = formatDisplayIp(cur.IpAddress);
                     topBar.BackColor = Color.FromArgb(37, 99, 235);
                     picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(37, 99, 235), 36);
                     setStepState(0, "done");
                     setStepState(1, "done");
                     setStepState(2, "doing");
                     setStepState(3, "idle");
-                    lblDevName.Text = isLanMode ? (cur.ModelName + " (" + cur.IpAddress + ")") : cur.ModelName;
+                    lblDevName.Text = isLanMode ? (cur.ModelName + " (" + dispIp + ")") : cur.ModelName;
                     lblDevTag.Text = L.T("prt.tag_nodriver");
                     lblDevTag.BackColor = Color.FromArgb(217, 119, 6);
-                    lblDevSub.Text = isLanMode ? L.F("prt.lan_found_sub", cur.IpAddress) : L.T("prt.dev_nodriver_sub");
+                    lblDevSub.Text = isLanMode ? L.F("prt.lan_found_sub", dispIp) : L.T("prt.dev_nodriver_sub");
                     isModelWarnStyle = false;
                     pnlModelBox.BackColor = Color.FromArgb(248, 250, 252);
                     lblModel.ForeColor = Color.FromArgb(51, 65, 85);
