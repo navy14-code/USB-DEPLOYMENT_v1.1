@@ -37,11 +37,12 @@ namespace USBDeploy.UI
             bool suppressTextEvent = false;
             bool suppressComboEvent = false;
             bool watcherHandlingFile = false;
+            bool watchingMsCatalog = false;
 
             var form = new Form
             {
                 Text = L.T("prt.win_title"),
-                ClientSize = new Size(600, 514),
+                ClientSize = new Size(600, 536),
                 StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
@@ -174,7 +175,7 @@ namespace USBDeploy.UI
             bodyPanel.Controls.Add(devCard);
 
             // Action Card
-            var actCard = new Panel { Location = new Point(16, 158), Size = new Size(568, 186), BackColor = Color.White };
+            var actCard = new Panel { Location = new Point(16, 158), Size = new Size(568, 208), BackColor = Color.White };
             actCard.Paint += (s, e) =>
             {
                 using (var pen = new Pen(Color.FromArgb(203, 213, 225), 1))
@@ -233,6 +234,17 @@ namespace USBDeploy.UI
             btnSecondary.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             var btnPickFile = new Button { Font = new Font("Segoe UI", 9f), Size = new Size(146, 32), Location = new Point(408, 144), BackColor = Color.FromArgb(248, 250, 252), ForeColor = Color.FromArgb(51, 65, 85), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
             btnPickFile.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            var lnkMsCatalog = new LinkLabel
+            {
+                Font = new Font("Segoe UI", 8.5f),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                LinkColor = Color.FromArgb(37, 99, 235),
+                ActiveLinkColor = Color.FromArgb(29, 78, 216),
+                VisitedLinkColor = Color.FromArgb(37, 99, 235),
+                Location = new Point(14, 182),
+                Size = new Size(540, 20),
+                Visible = false
+            };
 
             actCard.Controls.Add(lblActTitle);
             actCard.Controls.Add(lblActDesc);
@@ -242,6 +254,7 @@ namespace USBDeploy.UI
             actCard.Controls.Add(btnPrimary);
             actCard.Controls.Add(btnSecondary);
             actCard.Controls.Add(btnPickFile);
+            actCard.Controls.Add(lnkMsCatalog);
             bodyPanel.Controls.Add(actCard);
 
             // Footer
@@ -359,11 +372,17 @@ namespace USBDeploy.UI
                 }
 
                 // Adjust layout for USB vs LAN IP mode
-                int targetH = isLanMode ? 588 : 514;
+                int targetH = isLanMode ? 610 : 536;
                 if (form.ClientSize.Height != targetH) form.ClientSize = new Size(600, targetH);
                 pnlLanBar.Visible = isLanMode;
                 devCard.Location = new Point(16, isLanMode ? 138 : 62);
                 actCard.Location = new Point(16, isLanMode ? 232 : 158);
+
+                string msPre = L.T("prt.ms_alt_prefix");
+                string msLnk = L.T("prt.ms_alt_link");
+                lnkMsCatalog.Text = msPre + msLnk;
+                lnkMsCatalog.LinkArea = new LinkArea(msPre.Length, msLnk.Length);
+                lnkMsCatalog.Visible = false;
 
                 lblIp.Text = L.T("prt.lan_ip_lbl");
                 btnTestIp.Text = L.T("prt.lan_test_ip");
@@ -492,7 +511,7 @@ namespace USBDeploy.UI
                     btnPrimary.FlatAppearance.BorderSize = 0;
                     applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), !string.IsNullOrWhiteSpace(txtModel.Text));
                     btnPrimary.Location = new Point(14, 144);
-                    btnPrimary.Size = new Size(134, 32);
+                    btnPrimary.Size = new Size(150, 32);
                     btnPrimary.Visible = true;
                     btnSecondary.Visible = false;
                     btnPickFile.Font = new Font("Segoe UI", 9f);
@@ -500,9 +519,10 @@ namespace USBDeploy.UI
                     btnPickFile.ForeColor = Color.FromArgb(51, 65, 85);
                     btnPickFile.FlatAppearance.BorderSize = 1;
                     btnPickFile.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnPickFile.Location = new Point(156, 144);
-                    btnPickFile.Size = new Size(164, 32);
+                    btnPickFile.Location = new Point(172, 144);
+                    btnPickFile.Size = new Size(156, 32);
                     btnPickFile.Visible = true;
+                    lnkMsCatalog.Visible = !string.IsNullOrWhiteSpace(txtModel.Text);
                     lblFoot.Text = isLanMode && subnetPrefix != null
                         ? L.F("prt.lan_foot_subnet", subnetPrefix, downloadsDir)
                         : L.F("prt.foot_watch", downloadsDir);
@@ -630,7 +650,7 @@ namespace USBDeploy.UI
                 {
                     lblActTitle.Text = L.T("prt.act_watch_title");
                     lblActTitle.ForeColor = Color.FromArgb(29, 78, 216);
-                    lblActDesc.Text = L.T("prt.act_watch_desc");
+                    lblActDesc.Text = watchingMsCatalog ? L.T("prt.ms_watch_tip") : L.T("prt.act_watch_desc");
 
                     // Promote manual file picker to primary CTA while watching Downloads
                     btnPickFile.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
@@ -661,6 +681,7 @@ namespace USBDeploy.UI
                     btnSecondary.Location = new Point(402, 144);
                     btnSecondary.Size = new Size(152, 32);
                     btnSecondary.Visible = true;
+                    lnkMsCatalog.Visible = !watchingMsCatalog && !string.IsNullOrWhiteSpace(txtModel.Text);
                 }
                 else if (cur != null && cur.HasInstalledPrinter)
                 {
@@ -689,6 +710,7 @@ namespace USBDeploy.UI
                     btnPickFile.Location = new Point(360, 144);
                     btnPickFile.Size = new Size(164, 32);
                     btnPickFile.Visible = true;
+                    lnkMsCatalog.Visible = !string.IsNullOrWhiteSpace(txtModel.Text);
                 }
                 else
                 {
@@ -697,7 +719,7 @@ namespace USBDeploy.UI
                     btnPrimary.FlatAppearance.BorderSize = 0;
                     applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), !string.IsNullOrWhiteSpace(txtModel.Text));
                     btnPrimary.Location = new Point(14, 144);
-                    btnPrimary.Size = new Size(134, 32);
+                    btnPrimary.Size = new Size(150, 32);
                     btnPrimary.Visible = true;
 
                     btnSecondary.Visible = false;
@@ -706,9 +728,10 @@ namespace USBDeploy.UI
                     btnPickFile.ForeColor = Color.FromArgb(51, 65, 85);
                     btnPickFile.FlatAppearance.BorderSize = 1;
                     btnPickFile.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnPickFile.Location = new Point(156, 144);
-                    btnPickFile.Size = new Size(164, 32);
+                    btnPickFile.Location = new Point(172, 144);
+                    btnPickFile.Size = new Size(156, 32);
                     btnPickFile.Visible = true;
+                    lnkMsCatalog.Visible = !string.IsNullOrWhiteSpace(txtModel.Text);
                 }
 
                 if (isLanMode)
@@ -917,7 +940,7 @@ namespace USBDeploy.UI
                 bg.Start();
             };
 
-            Action startWatcherAndBrowser = () =>
+            Action<bool> startWatcherAndBrowser = useMsCatalog =>
             {
                 string q = txtModel.Text.Trim();
                 if (string.IsNullOrEmpty(q)) return;
@@ -928,7 +951,10 @@ namespace USBDeploy.UI
                     return;
                 }
 
-                string url = PrinterService.BuildDriverSearchUrl(q);
+                watchingMsCatalog = useMsCatalog;
+                string url = useMsCatalog
+                    ? PrinterService.BuildMsCatalogSearchUrl(q)
+                    : PrinterService.BuildDriverSearchUrl(q);
                 try { Process.Start(url); } catch { }
 
                 stopWatcher();
@@ -1215,6 +1241,7 @@ namespace USBDeploy.UI
                         btnPrimary.Enabled = hasText;
                     else
                         applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), hasText);
+                    lnkMsCatalog.Visible = hasText && !(phase == "watching" && watchingMsCatalog);
                 }
             };
 
@@ -1223,9 +1250,11 @@ namespace USBDeploy.UI
                 if (e.KeyCode == Keys.Enter && !string.IsNullOrWhiteSpace(txtModel.Text) && (phase == "ready" || phase == "err"))
                 {
                     e.SuppressKeyPress = true;
-                    startWatcherAndBrowser();
+                    startWatcherAndBrowser(false);
                 }
             };
+
+            lnkMsCatalog.LinkClicked += (s, e) => startWatcherAndBrowser(true);
 
             btnPrimary.Click += (s, e) =>
             {
@@ -1240,7 +1269,7 @@ namespace USBDeploy.UI
                     runPrintTestOnlyAsync(cur.InstalledPrinterName);
                     return;
                 }
-                startWatcherAndBrowser();
+                startWatcherAndBrowser(phase == "watching" && watchingMsCatalog);
             };
 
             btnSecondary.Click += (s, e) =>
@@ -1248,12 +1277,13 @@ namespace USBDeploy.UI
                 if (phase == "watching")
                 {
                     stopWatcher();
+                    watchingMsCatalog = false;
                     phase = "ready";
                     renderUi();
                 }
                 else
                 {
-                    startWatcherAndBrowser();
+                    startWatcherAndBrowser(false);
                 }
             };
 

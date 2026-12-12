@@ -42,7 +42,7 @@ namespace USBDeploy.Services
 
         private static readonly HashSet<string> SupportedExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ".exe", ".msi", ".zip", ".rar", ".7z", ".inf"
+            ".cab", ".exe", ".msi", ".zip", ".rar", ".7z", ".inf"
         };
 
         private static readonly HashSet<string> TempExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -250,13 +250,19 @@ namespace USBDeploy.Services
             if (low.Contains("brother"))
                 return "https://support.brother.com/g/b/productsearch.aspx?c=vn&lang=vi&q=" + enc;
             if (low.Contains("hp") || low.Contains("hewlett") || low.Contains("laserjet") || low.Contains("deskjet") || low.Contains("neverstop"))
-                return "https://support.hp.com/drivers/selfservice/search?q=" + enc;
+                return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " offline basic driver " + archTerm);
             if (low.Contains("canon") || low.Contains("lbp") || low.Contains("pixma"))
-                return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " driver " + archTerm) + "+site:canon.com.vn+OR+site:canon-asia.com";
+                return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " offline driver " + archTerm) + "+site:canon.com.vn+OR+site:canon-asia.com";
             if (low.Contains("epson"))
-                return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " driver download") + "+site:epson.com+OR+site:epson.com.vn";
+                return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " offline driver download") + "+site:epson.com+OR+site:epson.com.vn";
 
-            return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " printer driver " + archTerm + " official download");
+            return "https://www.google.com/search?q=" + Uri.EscapeDataString(clean + " printer offline basic driver " + archTerm);
+        }
+
+        public static string BuildMsCatalogSearchUrl(string modelQuery)
+        {
+            string clean = (modelQuery ?? "").Trim();
+            return "https://www.catalog.update.microsoft.com/Search.aspx?q=" + Uri.EscapeDataString(clean);
         }
 
         public static bool IsSupportedPackageFile(string path)
@@ -386,14 +392,18 @@ namespace USBDeploy.Services
                     return true;
                 }
 
-                if (ext == ".zip" || ext == ".rar" || ext == ".7z")
+                if (ext == ".cab" || ext == ".zip" || ext == ".rar" || ext == ".7z")
                 {
                     if (onProgress != null) onProgress(L.F("prt.step_extracting", fileName));
                     string extractDir = Path.Combine(Path.GetTempPath(), "USBDeploy_Printer_" + DateTime.Now.ToString("yyyyMMddHHmmss"));
                     Directory.CreateDirectory(extractDir);
                     try
                     {
-                        if (ext == ".zip")
+                        if (ext == ".cab")
+                        {
+                            ConfigService.RunCommandCapture("expand.exe", string.Format("-F:* \"{0}\" \"{1}\"", filePath, extractDir));
+                        }
+                        else if (ext == ".zip")
                         {
                             ZipFile.ExtractToDirectory(filePath, extractDir);
                         }
