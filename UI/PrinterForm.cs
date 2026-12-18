@@ -57,40 +57,43 @@ namespace USBDeploy.UI
                 if (phase == "installing" || isLanScanning) e.Cancel = true;
             };
 
-            var topBar = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = Color.FromArgb(37, 99, 235) };
-            var headerPanel = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White };
+            var topBar = new Panel { Visible = false, Height = 0 };
+            var headerPanel = new Panel { Dock = DockStyle.Top, Height = 68, BackColor = Color.White };
 
+            var hdrIcon = new PictureBox
+            {
+                Size = new Size(38, 38),
+                Location = new Point(18, 15),
+                SizeMode = PictureBoxSizeMode.Normal,
+                Image = UiHelpers.MakeHeroIcon("printer", "blue", 38)
+            };
             var lblHeaderTitle = new Label
             {
                 Text = L.T("prt.hdr_title"),
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 12.25f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(15, 23, 42),
                 AutoSize = true,
-                Location = new Point(18, 15)
+                Location = new Point(68, 12)
             };
+            var lblHeaderSub = new Label
+            {
+                Text = L.T("prt.hdr_sub"),
+                Font = new Font("Segoe UI", 8.75f),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                AutoSize = true,
+                Location = new Point(69, 37)
+            };
+            headerPanel.Controls.Add(hdrIcon);
             headerPanel.Controls.Add(lblHeaderTitle);
+            headerPanel.Controls.Add(lblHeaderSub);
             headerPanel.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
 
             // Mode switcher bar (USB Printer vs LAN IP Printer)
-            var modePanel = new Panel { Dock = DockStyle.Top, Height = 42, BackColor = Color.FromArgb(248, 250, 252) };
-            var btnModeUsb = new Button
-            {
-                Text = L.T("prt.tab_usb"),
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Location = new Point(16, 6),
-                Size = new Size(280, 30),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            var btnModeLan = new Button
-            {
-                Text = L.T("prt.tab_lan"),
-                Font = new Font("Segoe UI", 9f),
-                Location = new Point(304, 6),
-                Size = new Size(280, 30),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
+            var modePanel = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Color.FromArgb(248, 250, 252) };
+            ModernButton btnModeUsb = UiHelpers.MakeBtn(L.T("prt.tab_usb"), "tab_active", 280, 32);
+            btnModeUsb.Location = new Point(16, 8);
+            ModernButton btnModeLan = UiHelpers.MakeBtn(L.T("prt.tab_lan"), "tab_inactive", 280, 32);
+            btnModeLan.Location = new Point(304, 8);
             modePanel.Controls.Add(btnModeUsb);
             modePanel.Controls.Add(btnModeLan);
             modePanel.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
@@ -98,73 +101,81 @@ namespace USBDeploy.UI
             // Main container
             var bodyPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(241, 245, 249), Padding = new Padding(16, 12, 16, 12) };
 
-            // Stepper (4 pills across 568px: each 136px + 8px gap)
+            // Stepper (4 rounded top-accented cards across 568px: each 136px + 8px gap)
             string[] usbStepTitleKeys = { "prt.s1_t", "prt.s2_t", "prt.s3_t", "prt.s4_t" };
             string[] usbStepSubKeys = { "prt.s1_s", "prt.s2_s", "prt.s3_s", "prt.s4_s" };
             string[] lanStepTitleKeys = { "prt.lan_s1_t", "prt.s2_t", "prt.lan_s3_t", "prt.s4_t" };
             string[] lanStepSubKeys = { "prt.lan_s1_s", "prt.s2_s", "prt.lan_s3_s", "prt.s4_s" };
 
-            var stepPanels = new Panel[4];
-            var stepStrips = new Panel[4];
+            var stepPanels = new RoundedCard[4];
             var stepTitles = new Label[4];
             var stepSubs = new Label[4];
             for (int i = 0; i < 4; i++)
             {
                 int x = 16 + i * 144;
-                var sp = new Panel { Location = new Point(x, 12), Size = new Size(136, 40), BackColor = Color.White };
-                var stStrip = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = Color.FromArgb(203, 213, 225) };
-                var lblT = new Label { Text = L.T(usbStepTitleKeys[i]), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(71, 85, 105), AutoSize = true, Location = new Point(9, 4) };
-                var lblS = new Label { Text = L.T(usbStepSubKeys[i]), Font = new Font("Segoe UI", 8f), ForeColor = Color.FromArgb(100, 116, 139), AutoSize = true, Location = new Point(9, 20) };
+                var sp = new RoundedCard
+                {
+                    Location = new Point(x, 12),
+                    Size = new Size(136, 44),
+                    Radius = 6,
+                    FillColor = Color.White,
+                    BorderCol = Color.FromArgb(203, 213, 225),
+                    TopAccentHeight = 3,
+                    TopAccentColor = Color.FromArgb(203, 213, 225)
+                };
+                var lblT = new Label { Text = L.T(usbStepTitleKeys[i]), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(51, 65, 85), BackColor = Color.White, AutoSize = true, Location = new Point(9, 7) };
+                var lblS = new Label { Text = L.T(usbStepSubKeys[i]), Font = new Font("Segoe UI", 8f), ForeColor = Color.FromArgb(100, 116, 139), BackColor = Color.White, AutoSize = true, Location = new Point(9, 24) };
                 sp.Controls.Add(lblT);
                 sp.Controls.Add(lblS);
-                sp.Controls.Add(stStrip);
                 int idx = i;
-                sp.Paint += (s, e) =>
-                {
-                    using (var pen = new Pen(Color.FromArgb(203, 213, 225), 1))
-                        e.Graphics.DrawRectangle(pen, 0, 0, sp.Width - 1, sp.Height - 1);
-                };
                 bodyPanel.Controls.Add(sp);
                 stepPanels[idx] = sp;
-                stepStrips[idx] = stStrip;
                 stepTitles[idx] = lblT;
                 stepSubs[idx] = lblS;
             }
 
-            // LAN IP Input & Discovered Printers Panel
-            var pnlLanBar = new Panel { Location = new Point(16, 60), Size = new Size(568, 70), BackColor = Color.White, Visible = false };
-            pnlLanBar.Paint += (s, e) =>
+            // LAN IP Input & Discovered Printers Rounded Card
+            var pnlLanBar = new RoundedCard
             {
-                using (var pen = new Pen(Color.FromArgb(203, 213, 225), 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, pnlLanBar.Width - 1, pnlLanBar.Height - 1);
+                Location = new Point(16, 64),
+                Size = new Size(568, 76),
+                Radius = 7,
+                FillColor = Color.White,
+                BorderCol = Color.FromArgb(203, 213, 225),
+                Visible = false
             };
-            var lblIp = new Label { Text = L.T("prt.lan_ip_lbl"), Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(51, 65, 85), Location = new Point(10, 11), AutoSize = true };
-            var txtIp = new TextBox { Font = new Font("Consolas", 9.5f, FontStyle.Bold), Location = new Point(36, 8), Size = new Size(394, 24), BorderStyle = BorderStyle.FixedSingle };
+            var lblIp = new Label { Text = L.T("prt.lan_ip_lbl"), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(100, 116, 139), BackColor = Color.White, Location = new Point(12, 15), AutoSize = true };
+            TextBox txtIp;
+            Panel ipWrap = UiHelpers.CreatePaddedInput(394, 32, false, true, null, out txtIp);
+            ipWrap.Location = new Point(38, 8);
+            txtIp.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
             txtIp.HandleCreated += (s, e) => NativeMethods.SendMessageW(txtIp.Handle, 0x1501, (IntPtr)1, L.T("prt.lan_ip_ph"));
-            var btnTestIp = new Button { Text = L.T("prt.lan_test_ip"), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Location = new Point(438, 7), Size = new Size(118, 26), BackColor = Color.FromArgb(248, 250, 252), ForeColor = Color.FromArgb(30, 41, 59), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-            btnTestIp.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-            btnTestIp.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-            var cmbLanDevices = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.5f), Location = new Point(10, 40), Size = new Size(546, 23) };
+            ModernButton btnTestIp = UiHelpers.MakeBtn(L.T("prt.lan_test_ip"), "outline", 116, 32);
+            btnTestIp.Location = new Point(440, 8);
+            btnTestIp.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            var cmbLanDevices = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.75f), Location = new Point(12, 46), Size = new Size(546, 23) };
             pnlLanBar.Controls.Add(lblIp);
-            pnlLanBar.Controls.Add(txtIp);
+            pnlLanBar.Controls.Add(ipWrap);
             pnlLanBar.Controls.Add(btnTestIp);
             pnlLanBar.Controls.Add(cmbLanDevices);
             bodyPanel.Controls.Add(pnlLanBar);
 
-            // Device Card
-            var devCard = new Panel { Location = new Point(16, 62), Size = new Size(568, 86), BackColor = Color.White };
-            devCard.Paint += (s, e) =>
+            // Device Rounded Card
+            var devCard = new RoundedCard
             {
-                using (var pen = new Pen(Color.FromArgb(203, 213, 225), 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, devCard.Width - 1, devCard.Height - 1);
+                Location = new Point(16, 66),
+                Size = new Size(568, 86),
+                Radius = 7,
+                FillColor = Color.White,
+                BorderCol = Color.FromArgb(203, 213, 225)
             };
-            var picDev = new PictureBox { Location = new Point(14, 14), Size = new Size(36, 36), SizeMode = PictureBoxSizeMode.Zoom, Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(37, 99, 235), 36) };
-            var lblDevName = new Label { Font = new Font("Segoe UI", 11f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), Location = new Point(58, 12), Size = new Size(345, 22), AutoEllipsis = true };
-            var lblDevTag = new Label { Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.White, BackColor = Color.FromArgb(217, 119, 6), Location = new Point(408, 13), Size = new Size(146, 21), TextAlign = ContentAlignment.MiddleCenter };
-            var lblDevSub = new Label { Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(71, 85, 105), Location = new Point(58, 36), Size = new Size(496, 42) };
+            var picDev = new PictureBox { Location = new Point(14, 15), Size = new Size(38, 38), SizeMode = PictureBoxSizeMode.Normal, BackColor = Color.White, Image = UiHelpers.MakeHeroIcon("printer", "blue", 38) };
+            var lblDevName = new Label { Font = new Font("Segoe UI", 10.75f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), BackColor = Color.White, Location = new Point(64, 13), Size = new Size(350, 22), AutoEllipsis = true };
+            var lblDevTag = new PillBadge { Location = new Point(434, 13), Size = new Size(120, 22) };
+            var lblDevSub = new Label { Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(100, 116, 139), BackColor = Color.White, Location = new Point(64, 38), Size = new Size(490, 40) };
 
-            var lblSelectDev = new Label { Text = L.T("prt.select_device"), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(71, 85, 105), Location = new Point(58, 46), AutoSize = true, Visible = false };
-            var cmbDevices = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.5f), Location = new Point(142, 42), Size = new Size(412, 22), Visible = false };
+            var lblSelectDev = new Label { Text = L.T("prt.select_device"), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(71, 85, 105), BackColor = Color.White, Location = new Point(64, 46), AutoSize = true, Visible = false };
+            var cmbDevices = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.5f), Location = new Point(146, 42), Size = new Size(408, 22), Visible = false };
 
             devCard.Controls.Add(picDev);
             devCard.Controls.Add(lblDevName);
@@ -174,74 +185,74 @@ namespace USBDeploy.UI
             devCard.Controls.Add(cmbDevices);
             bodyPanel.Controls.Add(devCard);
 
-            // Action Card
-            var actCard = new Panel { Location = new Point(16, 158), Size = new Size(568, 208), BackColor = Color.White };
-            actCard.Paint += (s, e) =>
+            // Action Rounded Card
+            var actCard = new RoundedCard
             {
-                using (var pen = new Pen(Color.FromArgb(203, 213, 225), 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, actCard.Width - 1, actCard.Height - 1);
+                Location = new Point(16, 162),
+                Size = new Size(568, 210),
+                Radius = 7,
+                FillColor = Color.White,
+                BorderCol = Color.FromArgb(203, 213, 225)
             };
 
-            var lblActTitle = new Label { Font = new Font("Segoe UI", 10f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), Location = new Point(14, 12), Size = new Size(540, 22), AutoEllipsis = true };
-            var lblActDesc = new Label { Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(71, 85, 105), Location = new Point(14, 34), Size = new Size(540, 42) };
+            var lblActTitle = new Label { Font = new Font("Segoe UI", 10.25f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), BackColor = Color.White, Location = new Point(14, 12), Size = new Size(540, 22), AutoEllipsis = true };
+            var lblActDesc = new Label { Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(100, 116, 139), BackColor = Color.White, Location = new Point(14, 34), Size = new Size(540, 38) };
 
-            // Editable model input section
-            bool isModelWarnStyle = false;
-            var pnlModelBox = new Panel { Location = new Point(14, 78), Size = new Size(540, 56), BackColor = Color.FromArgb(248, 250, 252) };
-            pnlModelBox.Paint += (s, e) =>
-            {
-                Color c = isModelWarnStyle ? Color.FromArgb(217, 119, 6) : Color.FromArgb(203, 213, 225);
-                using (var pen = new Pen(c, 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, pnlModelBox.Width - 1, pnlModelBox.Height - 1);
-            };
-            var lblModel = new Label { Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(51, 65, 85), Location = new Point(8, 5), Size = new Size(524, 16) };
-            var txtModel = new TextBox { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Location = new Point(8, 25), Size = new Size(524, 24), BorderStyle = BorderStyle.FixedSingle };
+            // Clean model input section (label outside above rounded input box, zero outer gray box)
+            var pnlModelBox = new Panel { Location = new Point(14, 74), Size = new Size(540, 58), BackColor = Color.White };
+            var lblModel = new Label { Font = new Font("Segoe UI", 8f, FontStyle.Bold), ForeColor = Color.FromArgb(100, 116, 139), BackColor = Color.White, Location = new Point(0, 0), Size = new Size(540, 16) };
+            TextBox txtModel;
+            Panel modelWrap = UiHelpers.CreatePaddedInput(520, 36, false, false, null, out txtModel);
+            modelWrap.Width = 540;
+            modelWrap.Location = new Point(0, 18);
+            txtModel.Name = "txtModel";
+            txtModel.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             txtModel.HandleCreated += (s, e) => NativeMethods.SendMessageW(txtModel.Handle, 0x1501, (IntPtr)1, L.T("prt.model_ph"));
             pnlModelBox.Controls.Add(lblModel);
-            pnlModelBox.Controls.Add(txtModel);
-
-            Action<Button, Color, Color, bool> applyPrimaryBtnStyle = (btn, bg, hoverBg, enabled) =>
-            {
-                btn.Enabled = enabled;
-                if (enabled)
-                {
-                    btn.BackColor = bg;
-                    btn.ForeColor = Color.White;
-                    btn.FlatAppearance.MouseOverBackColor = hoverBg;
-                }
-                else
-                {
-                    btn.BackColor = Color.FromArgb(203, 213, 225);
-                    btn.ForeColor = Color.FromArgb(100, 116, 139);
-                    btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(203, 213, 225);
-                }
-            };
+            pnlModelBox.Controls.Add(modelWrap);
 
             // Progress bar area (visible when phase == "installing")
             double barRatio = 0.25;
-            var barPanel = new Panel { Location = new Point(14, 90), Size = new Size(540, 12), BackColor = Color.FromArgb(226, 232, 240), Visible = false };
+            var barPanel = new Panel { Location = new Point(14, 88), Size = new Size(540, 10), BackColor = Color.White, Visible = false };
             barPanel.Paint += (s, e) =>
             {
-                int w = (int)Math.Max(0, Math.Min(barPanel.Width, Math.Round(barPanel.Width * barRatio)));
-                if (w > 0) using (var br = new SolidBrush(Color.FromArgb(37, 99, 235))) e.Graphics.FillRectangle(br, 0, 0, w, barPanel.Height);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var gp = UiHelpers.RoundedRect(0.5f, 0.5f, barPanel.Width - 1.5f, barPanel.Height - 1.5f, 4.5f))
+                using (var br = new SolidBrush(Color.FromArgb(226, 232, 240)))
+                {
+                    g.FillPath(br, gp);
+                    float fw = (float)Math.Max(0, Math.Min(barPanel.Width - 1.5f, (barPanel.Width - 1.5f) * barRatio));
+                    if (fw > 2f)
+                    {
+                        Region prev = g.Clip;
+                        g.SetClip(gp);
+                        using (var fgp = UiHelpers.RoundedRect(0.5f, 0.5f, Math.Max(9f, fw), barPanel.Height - 1.5f, 4.5f))
+                        using (var fbr = new SolidBrush(Color.FromArgb(37, 99, 235)))
+                            g.FillPath(fbr, fgp);
+                        g.Clip = prev;
+                    }
+                }
             };
-            var lblProgStep = new Label { Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(29, 78, 216), Location = new Point(14, 112), Size = new Size(540, 40), Visible = false };
+            var lblProgStep = new Label { Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(29, 78, 216), BackColor = Color.White, Location = new Point(14, 108), Size = new Size(540, 38), Visible = false };
 
             // Action buttons
-            var btnPrimary = new Button { Font = new Font("Segoe UI", 9f, FontStyle.Bold), Size = new Size(230, 32), Location = new Point(14, 144), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-            btnPrimary.FlatAppearance.BorderSize = 0;
-            var btnSecondary = new Button { Font = new Font("Segoe UI", 9f), Size = new Size(156, 32), Location = new Point(252, 144), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-            btnSecondary.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-            var btnPickFile = new Button { Font = new Font("Segoe UI", 9f), Size = new Size(146, 32), Location = new Point(408, 144), BackColor = Color.FromArgb(248, 250, 252), ForeColor = Color.FromArgb(51, 65, 85), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-            btnPickFile.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            ModernButton btnPrimary = UiHelpers.MakeBtn("", "primary", 220, 34);
+            btnPrimary.Location = new Point(14, 142);
+            ModernButton btnSecondary = UiHelpers.MakeBtn("", "outline", 156, 34);
+            btnSecondary.Location = new Point(242, 142);
+            ModernButton btnPickFile = UiHelpers.MakeBtn("", "outline", 156, 34);
+            btnPickFile.Location = new Point(406, 142);
+
             var lnkMsCatalog = new LinkLabel
             {
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = Color.FromArgb(100, 116, 139),
+                BackColor = Color.White,
                 LinkColor = Color.FromArgb(37, 99, 235),
                 ActiveLinkColor = Color.FromArgb(29, 78, 216),
                 VisitedLinkColor = Color.FromArgb(37, 99, 235),
-                Location = new Point(14, 182),
+                Location = new Point(14, 183),
                 Size = new Size(540, 20),
                 Visible = false
             };
@@ -258,13 +269,14 @@ namespace USBDeploy.UI
             bodyPanel.Controls.Add(actCard);
 
             // Footer
-            var footerPanel = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Color.White };
+            var footerPanel = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Color.FromArgb(248, 250, 252) };
             footerPanel.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
-            var lblFoot = new Label { Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(100, 116, 139), Location = new Point(16, 20), Size = new Size(340, 20), AutoEllipsis = true };
-            var btnRescan = new Button { Font = new Font("Segoe UI", 9f), Size = new Size(118, 32), Location = new Point(374, 13), BackColor = Color.FromArgb(248, 250, 252), ForeColor = Color.FromArgb(30, 41, 59), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-            btnRescan.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-            var btnClose = new Button { Font = new Font("Segoe UI", 9f, FontStyle.Bold), Size = new Size(86, 32), Location = new Point(498, 13), BackColor = Color.FromArgb(226, 232, 240), ForeColor = Color.FromArgb(30, 41, 59), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, DialogResult = DialogResult.OK };
-            btnClose.FlatAppearance.BorderSize = 0;
+            var lblFoot = new Label { Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(100, 116, 139), Location = new Point(18, 20), Size = new Size(346, 20), AutoEllipsis = true };
+            ModernButton btnRescan = UiHelpers.MakeBtn("", "outline", 118, 34);
+            btnRescan.Location = new Point(372, 12);
+            ModernButton btnClose = UiHelpers.MakeBtn("", "outline", 88, 34);
+            btnClose.Location = new Point(496, 12);
+            btnClose.DialogResult = DialogResult.OK;
             btnClose.Click += (s, e) => form.Close();
             footerPanel.Controls.Add(lblFoot);
             footerPanel.Controls.Add(btnRescan);
@@ -336,40 +348,40 @@ namespace USBDeploy.UI
             {
                 if (state == "done")
                 {
-                    stepPanels[idx].BackColor = Color.FromArgb(240, 253, 244);
-                    stepStrips[idx].BackColor = Color.FromArgb(22, 163, 74);
-                    stepTitles[idx].ForeColor = Color.FromArgb(21, 128, 61);
+                    stepPanels[idx].FillColor = Color.FromArgb(240, 253, 244);
+                    stepPanels[idx].BorderCol = Color.FromArgb(187, 247, 208);
+                    stepPanels[idx].TopAccentColor = Color.FromArgb(16, 185, 129);
+                    stepTitles[idx].ForeColor = Color.FromArgb(4, 120, 87);
                 }
                 else if (state == "doing")
                 {
-                    stepPanels[idx].BackColor = Color.FromArgb(239, 246, 255);
-                    stepStrips[idx].BackColor = Color.FromArgb(37, 99, 235);
+                    stepPanels[idx].FillColor = Color.FromArgb(239, 246, 255);
+                    stepPanels[idx].BorderCol = Color.FromArgb(191, 219, 254);
+                    stepPanels[idx].TopAccentColor = Color.FromArgb(37, 99, 235);
                     stepTitles[idx].ForeColor = Color.FromArgb(29, 78, 216);
                 }
                 else
                 {
-                    stepPanels[idx].BackColor = Color.White;
-                    stepStrips[idx].BackColor = Color.FromArgb(203, 213, 225);
-                    stepTitles[idx].ForeColor = Color.FromArgb(71, 85, 105);
+                    stepPanels[idx].FillColor = Color.White;
+                    stepPanels[idx].BorderCol = Color.FromArgb(203, 213, 225);
+                    stepPanels[idx].TopAccentColor = Color.FromArgb(203, 213, 225);
+                    stepTitles[idx].ForeColor = Color.FromArgb(51, 65, 85);
                 }
+                stepTitles[idx].BackColor = stepPanels[idx].FillColor;
+                stepSubs[idx].BackColor = stepPanels[idx].FillColor;
+                stepPanels[idx].Invalidate();
             };
 
             Action renderUi = () =>
             {
                 form.Text = L.T("prt.win_title");
                 lblHeaderTitle.Text = L.T("prt.hdr_title");
+                lblHeaderSub.Text = L.T("prt.hdr_sub");
 
                 btnModeUsb.Text = L.T("prt.tab_usb");
                 btnModeLan.Text = L.T("prt.tab_lan");
-                btnModeUsb.BackColor = !isLanMode ? Color.FromArgb(239, 246, 255) : Color.White;
-                btnModeUsb.ForeColor = !isLanMode ? Color.FromArgb(29, 78, 216) : Color.FromArgb(71, 85, 105);
-                btnModeUsb.Font = new Font("Segoe UI", 9f, !isLanMode ? FontStyle.Bold : FontStyle.Regular);
-                btnModeUsb.FlatAppearance.BorderColor = !isLanMode ? Color.FromArgb(37, 99, 235) : Color.FromArgb(203, 213, 225);
-
-                btnModeLan.BackColor = isLanMode ? Color.FromArgb(239, 246, 255) : Color.White;
-                btnModeLan.ForeColor = isLanMode ? Color.FromArgb(29, 78, 216) : Color.FromArgb(71, 85, 105);
-                btnModeLan.Font = new Font("Segoe UI", 9f, isLanMode ? FontStyle.Bold : FontStyle.Regular);
-                btnModeLan.FlatAppearance.BorderColor = isLanMode ? Color.FromArgb(37, 99, 235) : Color.FromArgb(203, 213, 225);
+                btnModeUsb.SetKind(!isLanMode ? "tab_active" : "tab_inactive");
+                btnModeLan.SetKind(isLanMode ? "tab_active" : "tab_inactive");
 
                 string[] sT = isLanMode ? lanStepTitleKeys : usbStepTitleKeys;
                 string[] sS = isLanMode ? lanStepSubKeys : usbStepSubKeys;
@@ -380,11 +392,11 @@ namespace USBDeploy.UI
                 }
 
                 // Adjust layout for USB vs LAN IP mode
-                int targetH = isLanMode ? 610 : 536;
+                int targetH = isLanMode ? 634 : 552;
                 if (form.ClientSize.Height != targetH) form.ClientSize = new Size(600, targetH);
                 pnlLanBar.Visible = isLanMode;
-                devCard.Location = new Point(16, isLanMode ? 138 : 62);
-                actCard.Location = new Point(16, isLanMode ? 232 : 158);
+                devCard.Location = new Point(16, isLanMode ? 148 : 66);
+                actCard.Location = new Point(16, isLanMode ? 242 : 160);
 
                 string msPre = L.T("prt.ms_alt_prefix");
                 string msLnk = L.T("prt.ms_alt_link");
@@ -426,15 +438,13 @@ namespace USBDeploy.UI
 
                 if (isLanScanning)
                 {
-                    topBar.BackColor = Color.FromArgb(37, 99, 235);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(37, 99, 235), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "blue", 38);
                     setStepState(0, "doing");
                     setStepState(1, "idle");
                     setStepState(2, "idle");
                     setStepState(3, "idle");
                     lblDevName.Text = L.T("prt.lan_scanning");
-                    lblDevTag.Text = L.T("prt.tag_installing");
-                    lblDevTag.BackColor = Color.FromArgb(37, 99, 235);
+                    lblDevTag.SetPill(L.T("prt.tag_installing"), "blue", true);
                     lblDevSub.Text = subnetPrefix != null
                         ? L.F("prt.lan_foot_subnet", subnetPrefix, downloadsDir)
                         : L.T("prt.lan_none_sub");
@@ -450,25 +460,19 @@ namespace USBDeploy.UI
 
                 if (phase == "done")
                 {
-                    topBar.BackColor = Color.FromArgb(22, 163, 74);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(22, 163, 74), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "green", 38);
                     for (int i = 0; i < 4; i++) setStepState(i, "done");
                     lblDevName.Text = activePrinterName;
-                    lblDevTag.Text = L.T("prt.tag_done");
-                    lblDevTag.BackColor = Color.FromArgb(22, 163, 74);
+                    lblDevTag.SetPill(L.T("prt.tag_done"), "green", true);
                     lblDevSub.Text = L.F("prt.dev_done_sub", activePrinterName, cur != null ? cur.PortName : (isLanMode ? "TCP/IP" : "USB"));
                     lblActTitle.Text = L.T("prt.act_done_title");
-                    lblActTitle.ForeColor = Color.FromArgb(21, 128, 61);
+                    lblActTitle.ForeColor = Color.FromArgb(4, 120, 87);
                     lblActDesc.Text = L.F("prt.act_done_desc", activePrinterName);
 
                     btnPrimary.Text = L.T("prt.btn_print_again");
-                    btnPrimary.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                    btnPrimary.BackColor = Color.FromArgb(22, 163, 74);
-                    btnPrimary.ForeColor = Color.White;
-                    btnPrimary.FlatAppearance.BorderSize = 0;
-                    btnPrimary.FlatAppearance.MouseOverBackColor = Color.FromArgb(21, 128, 61);
-                    btnPrimary.Location = new Point(14, 144);
-                    btnPrimary.Size = new Size(210, 32);
+                    btnPrimary.SetKind("green");
+                    btnPrimary.Location = new Point(14, 142);
+                    btnPrimary.Size = new Size(210, 34);
                     btnPrimary.Enabled = true;
                     btnPrimary.Visible = true;
                     btnSecondary.Visible = false;
@@ -479,14 +483,12 @@ namespace USBDeploy.UI
 
                 if (phase == "installing")
                 {
-                    topBar.BackColor = Color.FromArgb(37, 99, 235);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(37, 99, 235), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "blue", 38);
                     setStepState(0, "done");
                     setStepState(1, "done");
                     setStepState(2, "doing");
                     setStepState(3, "idle");
-                    lblDevTag.Text = L.T("prt.tag_installing");
-                    lblDevTag.BackColor = Color.FromArgb(37, 99, 235);
+                    lblDevTag.SetPill(L.T("prt.tag_installing"), "blue", true);
                     lblActTitle.Text = L.T("prt.act_inst_title");
                     lblActTitle.ForeColor = Color.FromArgb(15, 23, 42);
                     lblActDesc.Text = cur != null && !string.IsNullOrEmpty(cur.ModelName) ? cur.ModelName : txtModel.Text.Trim();
@@ -500,8 +502,7 @@ namespace USBDeploy.UI
 
                 if (phase == "err")
                 {
-                    topBar.BackColor = Color.FromArgb(220, 38, 38);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(220, 38, 38), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "red", 38);
                     setStepState(0, "done");
                     setStepState(1, "done");
                     setStepState(2, "idle");
@@ -510,25 +511,19 @@ namespace USBDeploy.UI
                     lblActTitle.ForeColor = Color.FromArgb(185, 28, 28);
                     lblActDesc.Text = errorText;
                     pnlModelBox.Visible = true;
-                    isModelWarnStyle = true;
-                    pnlModelBox.BackColor = Color.FromArgb(255, 251, 235);
-                    pnlModelBox.Invalidate();
-                    lblModel.Text = L.T("prt.model_lbl");
+                    UiHelpers.SetInputState(modelWrap, "warn");
+                    lblModel.ForeColor = Color.FromArgb(180, 83, 9);
+                    lblModel.Text = L.T("prt.model_lbl").ToUpperInvariant();
                     btnPrimary.Text = L.T("prt.btn_search");
-                    btnPrimary.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                    btnPrimary.FlatAppearance.BorderSize = 0;
-                    applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), !string.IsNullOrWhiteSpace(txtModel.Text));
-                    btnPrimary.Location = new Point(14, 144);
-                    btnPrimary.Size = new Size(150, 32);
+                    btnPrimary.SetKind("primary");
+                    btnPrimary.Enabled = !string.IsNullOrWhiteSpace(txtModel.Text);
+                    btnPrimary.Location = new Point(14, 142);
+                    btnPrimary.Size = new Size(164, 34);
                     btnPrimary.Visible = true;
                     btnSecondary.Visible = false;
-                    btnPickFile.Font = new Font("Segoe UI", 9f);
-                    btnPickFile.BackColor = Color.FromArgb(248, 250, 252);
-                    btnPickFile.ForeColor = Color.FromArgb(51, 65, 85);
-                    btnPickFile.FlatAppearance.BorderSize = 1;
-                    btnPickFile.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnPickFile.Location = new Point(172, 144);
-                    btnPickFile.Size = new Size(156, 32);
+                    btnPickFile.SetKind("outline");
+                    btnPickFile.Location = new Point(186, 142);
+                    btnPickFile.Size = new Size(156, 34);
                     btnPickFile.Visible = true;
                     lnkMsCatalog.Visible = !string.IsNullOrWhiteSpace(txtModel.Text);
                     lblFoot.Text = isLanMode && subnetPrefix != null
@@ -543,35 +538,30 @@ namespace USBDeploy.UI
 
                 if (cur == null)
                 {
-                    topBar.BackColor = Color.FromArgb(217, 119, 6);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(100, 116, 139), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "slate", 38);
                     setStepState(0, "doing");
                     setStepState(1, "idle");
                     setStepState(2, "idle");
                     setStepState(3, "idle");
                     lblDevName.Text = isLanMode ? L.T("prt.lan_none") : L.T("prt.dev_none");
-                    lblDevTag.Text = L.T("prt.tag_none");
-                    lblDevTag.BackColor = Color.FromArgb(100, 116, 139);
+                    lblDevTag.SetPill(L.T("prt.tag_none"), "slate", true);
                     lblDevSub.Text = isLanMode ? L.T("prt.lan_none_sub") : L.T("prt.dev_none_sub");
-                    isModelWarnStyle = false;
-                    pnlModelBox.BackColor = Color.FromArgb(248, 250, 252);
-                    lblModel.ForeColor = Color.FromArgb(51, 65, 85);
-                    lblModel.Text = L.T("prt.model_lbl");
+                    UiHelpers.SetInputState(modelWrap, "normal");
+                    lblModel.ForeColor = Color.FromArgb(100, 116, 139);
+                    lblModel.Text = L.T("prt.model_lbl").ToUpperInvariant();
                     lblActTitle.Text = L.T("prt.act_wait_title");
                     lblActDesc.Text = L.T("prt.act_wait_desc");
                 }
                 else if (lanUnreachable)
                 {
                     string dispIp = formatDisplayIp(cur.IpAddress);
-                    topBar.BackColor = Color.FromArgb(220, 38, 38);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(220, 38, 38), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "red", 38);
                     setStepState(0, "doing");
                     setStepState(1, "idle");
                     setStepState(2, "idle");
                     setStepState(3, "idle");
                     lblDevName.Text = dispIp;
-                    lblDevTag.Text = L.T("prt.lan_offline_tag");
-                    lblDevTag.BackColor = Color.FromArgb(220, 38, 38);
+                    lblDevTag.SetPill(L.T("prt.lan_offline_tag"), "red", true);
                     lblDevSub.Text = L.F("prt.lan_offline_sub", dispIp);
                     lblActTitle.Text = L.T("prt.lan_offline_tag") + " (" + dispIp + ")";
                     lblActTitle.ForeColor = Color.FromArgb(185, 28, 28);
@@ -587,15 +577,13 @@ namespace USBDeploy.UI
                 }
                 else if (cur.HasInstalledPrinter)
                 {
-                    topBar.BackColor = cur.IsGenericDriver ? Color.FromArgb(217, 119, 6) : Color.FromArgb(22, 163, 74);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(cur.IsGenericDriver ? Color.FromArgb(217, 119, 6) : Color.FromArgb(22, 163, 74), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", cur.IsGenericDriver ? "amber" : "green", 38);
                     setStepState(0, "done");
                     setStepState(1, "doing");
                     setStepState(2, "idle");
                     setStepState(3, "idle");
                     lblDevName.Text = cur.InstalledPrinterName;
-                    lblDevTag.Text = L.T(cur.IsGenericDriver ? "prt.tag_basic" : "prt.tag_ready");
-                    lblDevTag.BackColor = cur.IsGenericDriver ? Color.FromArgb(217, 119, 6) : Color.FromArgb(22, 163, 74);
+                    lblDevTag.SetPill(L.T(cur.IsGenericDriver ? "prt.tag_basic" : "prt.tag_ready"), cur.IsGenericDriver ? "amber" : "green", true);
                     if (cur.IsGenericDriver)
                     {
                         lblDevSub.Text = L.F("prt.dev_basic_sub", cur.DriverName);
@@ -608,28 +596,24 @@ namespace USBDeploy.UI
                     {
                         lblDevSub.Text = L.F("prt.dev_ready_sub", cur.DriverName, cur.PortName);
                     }
-                    isModelWarnStyle = false;
-                    pnlModelBox.BackColor = Color.FromArgb(248, 250, 252);
-                    lblModel.ForeColor = Color.FromArgb(51, 65, 85);
-                    lblModel.Text = L.T("prt.model_lbl");
+                    UiHelpers.SetInputState(modelWrap, "normal");
+                    lblModel.ForeColor = Color.FromArgb(100, 116, 139);
+                    lblModel.Text = L.T("prt.model_lbl").ToUpperInvariant();
                     lblActTitle.Text = L.T("prt.act_ready_title");
                     lblActDesc.Text = L.T("prt.act_ready_desc");
                 }
                 else if (cur.IsGenericHardwareOnly)
                 {
-                    topBar.BackColor = Color.FromArgb(217, 119, 6);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(217, 119, 6), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "amber", 38);
                     setStepState(0, "done");
                     setStepState(1, "done");
                     setStepState(2, "doing");
                     setStepState(3, "idle");
                     lblDevName.Text = isLanMode ? L.F("prt.lan_nosnmp_name", formatDisplayIp(cur.IpAddress)) : L.T("prt.dev_unknown");
-                    lblDevTag.Text = L.T("prt.tag_unknown");
-                    lblDevTag.BackColor = Color.FromArgb(217, 119, 6);
+                    lblDevTag.SetPill(L.T("prt.tag_unknown"), "amber", true);
                     lblDevSub.Text = isLanMode ? L.T("prt.lan_nosnmp_sub") : L.T("prt.dev_unknown_sub");
-                    isModelWarnStyle = true;
-                    pnlModelBox.BackColor = Color.FromArgb(255, 251, 235);
-                    lblModel.Text = L.T("prt.model_lbl_warn");
+                    UiHelpers.SetInputState(modelWrap, "warn");
+                    lblModel.Text = L.T("prt.model_lbl_warn").ToUpperInvariant();
                     lblModel.ForeColor = Color.FromArgb(180, 83, 9);
                     lblActTitle.Text = L.T("prt.act_manual_title");
                     lblActDesc.Text = L.T("prt.act_manual_desc");
@@ -637,24 +621,20 @@ namespace USBDeploy.UI
                 else
                 {
                     string dispIp = formatDisplayIp(cur.IpAddress);
-                    topBar.BackColor = Color.FromArgb(37, 99, 235);
-                    picDev.Image = UiHelpers.MakePrinterBadgeIcon(Color.FromArgb(37, 99, 235), 36);
+                    picDev.Image = UiHelpers.MakeHeroIcon("printer", "blue", 38);
                     setStepState(0, "done");
                     setStepState(1, "done");
                     setStepState(2, "doing");
                     setStepState(3, "idle");
                     lblDevName.Text = isLanMode ? (cur.ModelName + " (" + dispIp + ")") : cur.ModelName;
-                    lblDevTag.Text = L.T("prt.tag_nodriver");
-                    lblDevTag.BackColor = Color.FromArgb(217, 119, 6);
+                    lblDevTag.SetPill(L.T("prt.tag_nodriver"), "amber", true);
                     lblDevSub.Text = isLanMode ? L.F("prt.lan_found_sub", dispIp) : L.T("prt.dev_nodriver_sub");
-                    isModelWarnStyle = false;
-                    pnlModelBox.BackColor = Color.FromArgb(248, 250, 252);
-                    lblModel.ForeColor = Color.FromArgb(51, 65, 85);
-                    lblModel.Text = L.T("prt.model_lbl");
+                    UiHelpers.SetInputState(modelWrap, "normal");
+                    lblModel.ForeColor = Color.FromArgb(100, 116, 139);
+                    lblModel.Text = L.T("prt.model_lbl").ToUpperInvariant();
                     lblActTitle.Text = L.T("prt.act_dl_title");
                     lblActDesc.Text = L.T("prt.act_dl_desc");
                 }
-                pnlModelBox.Invalidate();
 
                 if (phase == "watching")
                 {
@@ -663,83 +643,60 @@ namespace USBDeploy.UI
                     lblActDesc.Text = watchingMsCatalog ? L.T("prt.ms_watch_tip") : L.T("prt.act_watch_desc");
 
                     // Promote manual file picker to primary CTA while watching Downloads
-                    btnPickFile.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                    btnPickFile.BackColor = Color.FromArgb(37, 99, 235);
-                    btnPickFile.ForeColor = Color.White;
-                    btnPickFile.FlatAppearance.BorderSize = 0;
-                    btnPickFile.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 78, 216);
-                    btnPickFile.Location = new Point(14, 144);
-                    btnPickFile.Size = new Size(216, 32);
+                    btnPickFile.SetKind("primary");
+                    btnPickFile.Location = new Point(14, 142);
+                    btnPickFile.Size = new Size(216, 34);
                     btnPickFile.Visible = true;
 
                     btnPrimary.Text = L.T("prt.btn_reopen_web");
-                    btnPrimary.Font = new Font("Segoe UI", 9f);
-                    btnPrimary.BackColor = Color.FromArgb(248, 250, 252);
-                    btnPrimary.ForeColor = Color.FromArgb(30, 41, 59);
-                    btnPrimary.FlatAppearance.BorderSize = 1;
-                    btnPrimary.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-                    btnPrimary.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnPrimary.Location = new Point(238, 144);
-                    btnPrimary.Size = new Size(156, 32);
+                    btnPrimary.SetKind("outline");
+                    btnPrimary.Location = new Point(238, 142);
+                    btnPrimary.Size = new Size(156, 34);
                     btnPrimary.Enabled = !string.IsNullOrWhiteSpace(txtModel.Text);
                     btnPrimary.Visible = true;
 
                     btnSecondary.Text = L.T("prt.btn_cancel_watch");
-                    btnSecondary.BackColor = Color.FromArgb(254, 243, 199);
-                    btnSecondary.ForeColor = Color.FromArgb(180, 83, 9);
-                    btnSecondary.FlatAppearance.MouseOverBackColor = Color.FromArgb(253, 230, 138);
-                    btnSecondary.Location = new Point(402, 144);
-                    btnSecondary.Size = new Size(152, 32);
+                    btnSecondary.SetKind("amber");
+                    btnSecondary.Location = new Point(402, 142);
+                    btnSecondary.Size = new Size(152, 34);
                     btnSecondary.Visible = true;
                     lnkMsCatalog.Visible = !watchingMsCatalog && !string.IsNullOrWhiteSpace(txtModel.Text);
                 }
                 else if (cur != null && cur.HasInstalledPrinter)
                 {
                     btnPrimary.Text = L.T("prt.btn_test_now");
-                    btnPrimary.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                    btnPrimary.FlatAppearance.BorderSize = 0;
-                    applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(22, 163, 74), Color.FromArgb(21, 128, 61), true);
-                    btnPrimary.Location = new Point(14, 144);
-                    btnPrimary.Size = new Size(192, 32);
+                    btnPrimary.SetKind("green");
+                    btnPrimary.Enabled = true;
+                    btnPrimary.Location = new Point(14, 142);
+                    btnPrimary.Size = new Size(192, 34);
                     btnPrimary.Visible = true;
 
                     btnSecondary.Text = L.T("prt.btn_search_other");
-                    btnSecondary.BackColor = Color.FromArgb(248, 250, 252);
-                    btnSecondary.ForeColor = Color.FromArgb(30, 41, 59);
-                    btnSecondary.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnSecondary.Location = new Point(214, 144);
-                    btnSecondary.Size = new Size(138, 32);
+                    btnSecondary.SetKind("outline");
+                    btnSecondary.Location = new Point(214, 142);
+                    btnSecondary.Size = new Size(146, 34);
                     btnSecondary.Enabled = !string.IsNullOrWhiteSpace(txtModel.Text);
                     btnSecondary.Visible = true;
 
-                    btnPickFile.Font = new Font("Segoe UI", 9f);
-                    btnPickFile.BackColor = Color.FromArgb(248, 250, 252);
-                    btnPickFile.ForeColor = Color.FromArgb(51, 65, 85);
-                    btnPickFile.FlatAppearance.BorderSize = 1;
-                    btnPickFile.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnPickFile.Location = new Point(360, 144);
-                    btnPickFile.Size = new Size(164, 32);
+                    btnPickFile.SetKind("outline");
+                    btnPickFile.Location = new Point(368, 142);
+                    btnPickFile.Size = new Size(186, 34);
                     btnPickFile.Visible = true;
                     lnkMsCatalog.Visible = !string.IsNullOrWhiteSpace(txtModel.Text);
                 }
                 else
                 {
                     btnPrimary.Text = L.T("prt.btn_search");
-                    btnPrimary.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                    btnPrimary.FlatAppearance.BorderSize = 0;
-                    applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), !string.IsNullOrWhiteSpace(txtModel.Text));
-                    btnPrimary.Location = new Point(14, 144);
-                    btnPrimary.Size = new Size(150, 32);
+                    btnPrimary.SetKind("primary");
+                    btnPrimary.Enabled = !string.IsNullOrWhiteSpace(txtModel.Text);
+                    btnPrimary.Location = new Point(14, 142);
+                    btnPrimary.Size = new Size(164, 34);
                     btnPrimary.Visible = true;
 
                     btnSecondary.Visible = false;
-                    btnPickFile.Font = new Font("Segoe UI", 9f);
-                    btnPickFile.BackColor = Color.FromArgb(248, 250, 252);
-                    btnPickFile.ForeColor = Color.FromArgb(51, 65, 85);
-                    btnPickFile.FlatAppearance.BorderSize = 1;
-                    btnPickFile.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
-                    btnPickFile.Location = new Point(172, 144);
-                    btnPickFile.Size = new Size(156, 32);
+                    btnPickFile.SetKind("outline");
+                    btnPickFile.Location = new Point(186, 142);
+                    btnPickFile.Size = new Size(156, 34);
                     btnPickFile.Visible = true;
                     lnkMsCatalog.Visible = !string.IsNullOrWhiteSpace(txtModel.Text);
                 }
@@ -1250,7 +1207,7 @@ namespace USBDeploy.UI
                     else if (phase == "watching")
                         btnPrimary.Enabled = hasText;
                     else
-                        applyPrimaryBtnStyle(btnPrimary, Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), hasText);
+                        btnPrimary.Enabled = hasText;
                     lnkMsCatalog.Visible = hasText && !(phase == "watching" && watchingMsCatalog);
                 }
             };

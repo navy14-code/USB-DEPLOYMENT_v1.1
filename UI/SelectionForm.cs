@@ -15,11 +15,31 @@ namespace USBDeploy.UI
         private class RowBinding
         {
             public AppItem Item;
-            public Panel Row;
-            public Panel Strip;
-            public CheckBox CheckBox;
+            public RoundedCard Row;
+            public ModernCheck CheckBox;
+            public Label NameLabel;
             public Label DescLabel;
+            public PillBadge Badge;
             public ComboBox ComboBox;
+        }
+
+        private static void GetItemPillInfo(AppItem item, out string text, out string theme)
+        {
+            bool en = L.IsEn;
+            if (item.id == "RUN_SYSPREP") { text = "Sysprep"; theme = "slate"; return; }
+            if (item.id == "RUN_PRINTER") { text = "USB / LAN"; theme = "blue"; return; }
+            if (item.id == "PURGE_OFFICE_OEM") { text = en ? "Clean OEM" : "Gỡ bản cũ"; theme = "amber"; return; }
+            if (item.id == "SYSTEM_TWEAKS" || item.id.StartsWith("TWEAK_")) { text = en ? "System" : "Hệ thống"; theme = "slate"; return; }
+            if (item.isDynamic) { text = en ? "Detected" : "Tự nhận"; theme = "blue"; return; }
+            string d = ((item.desc ?? "") + " " + (item.desc_en ?? "")).ToLowerInvariant();
+            if (d.Contains("thủ công") || d.Contains("manual"))
+            {
+                text = en ? "Manual" : "Thủ công";
+                theme = "amber";
+                return;
+            }
+            text = en ? "Auto" : "Tự động";
+            theme = "green";
         }
 
         public static bool Show(Manifest manifest, string setupDir, bool allowSysprep, out SetupConfig resultConfig, out UiAction action)
@@ -32,11 +52,10 @@ namespace USBDeploy.UI
             var form = new Form
             {
                 Text = L.T("app.title"),
-                ClientSize = new Size(620, 665),
+                ClientSize = new Size(650, 560),
                 StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
+                FormBorderStyle = FormBorderStyle.FixedSingle,
                 MaximizeBox = false,
-                MinimizeBox = true,
                 TopMost = false,
                 Font = new Font("Segoe UI", 9.5f),
                 BackColor = Color.FromArgb(241, 245, 249),
@@ -44,59 +63,87 @@ namespace USBDeploy.UI
             };
             form.Shown += (s, e) => { try { form.Activate(); } catch { } };
 
-            var accentStrip = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = Color.FromArgb(37, 99, 235) };
-            var headerPanel = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White };
-
+            // ── Hero Header ─────────────────────────────────────────
+            var headerPanel = new Panel { Dock = DockStyle.Top, Height = 70, BackColor = Color.White };
+            var hdrIcon = new PictureBox
+            {
+                Size = new Size(38, 38),
+                Location = new Point(20, 16),
+                SizeMode = PictureBoxSizeMode.Normal,
+                Image = UiHelpers.MakeHeroIcon("grid", "blue", 38)
+            };
             var titleLabel = new Label
             {
                 Text = L.T("sel.title"),
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(15, 23, 42),
                 AutoSize = true,
-                Location = new Point(18, 15)
+                Location = new Point(70, 13)
             };
+            var subLabel = new Label
+            {
+                Text = L.T("sel.subtitle"),
+                Font = new Font("Segoe UI", 8.75f),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                AutoSize = true,
+                Location = new Point(71, 38)
+            };
+            headerPanel.Controls.Add(hdrIcon);
             headerPanel.Controls.Add(titleLabel);
+            headerPanel.Controls.Add(subLabel);
             headerPanel.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
 
-            var searchPanel = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.FromArgb(248, 250, 252) };
-            var searchWrap = new Panel { Size = new Size(356, 30), Location = new Point(16, 8), BackColor = Color.White };
-            searchWrap.Paint += (s, e) =>
+            // ── Search & Filter Toolbar ─────────────────────────────
+            var searchPanel = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.FromArgb(248, 250, 252) };
+            var searchWrap = new Panel { Size = new Size(386, 34), Location = new Point(20, 9), BackColor = Color.White };
+            var searchIcon = new PictureBox
             {
-                using (var pen = new Pen(Color.FromArgb(203, 213, 225), 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, searchWrap.Width - 1, searchWrap.Height - 1);
+                Size = new Size(16, 16),
+                Location = new Point(12, 9),
+                Image = UiHelpers.MakeSearchGlyph(Color.FromArgb(148, 163, 184), 16),
+                BackColor = Color.White
             };
-
-            var searchBmp = new Bitmap(18, 18);
-            using (var g = Graphics.FromImage(searchBmp))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var pen = new Pen(Color.FromArgb(148, 163, 184), 1.8f))
-                {
-                    pen.StartCap = LineCap.Round;
-                    pen.EndCap = LineCap.Round;
-                    g.DrawEllipse(pen, 2, 2, 10, 10);
-                    g.DrawLine(pen, 11, 11, 15, 15);
-                }
-            }
-            var searchIcon = new PictureBox { Size = new Size(18, 18), Location = new Point(9, 6), Image = searchBmp, BackColor = Color.White };
             var searchBox = new TextBox
             {
                 BorderStyle = BorderStyle.None,
                 Font = new Font("Segoe UI", 9.5f),
-                Location = new Point(32, 6),
-                Size = new Size(288, 20),
+                Location = new Point(34, 8),
+                Size = new Size(314, 20),
                 BackColor = Color.White,
                 ForeColor = Color.FromArgb(15, 23, 42)
             };
+            searchWrap.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var clearBr = new SolidBrush(searchPanel.BackColor))
+                    g.FillRectangle(clearBr, searchWrap.ClientRectangle);
+
+                bool foc = searchBox.Focused;
+                if (foc)
+                {
+                    using (GraphicsPath halo = UiHelpers.RoundedRect(0.5f, 0.5f, searchWrap.Width - 1.5f, searchWrap.Height - 1.5f, 6.5f))
+                    using (var hPen = new Pen(Color.FromArgb(219, 234, 254), 3f))
+                        g.DrawPath(hPen, halo);
+                }
+                using (GraphicsPath gp = UiHelpers.RoundedRect(1f, 1f, searchWrap.Width - 2.5f, searchWrap.Height - 2.5f, 6f))
+                {
+                    using (var br = new SolidBrush(Color.White))
+                        g.FillPath(br, gp);
+                    using (var pen = new Pen(foc ? Color.FromArgb(37, 99, 235) : Color.FromArgb(203, 213, 225), foc ? 1.5f : 1f))
+                        g.DrawPath(pen, gp);
+                }
+            };
             searchIcon.Click += (s, e) => searchBox.Focus();
+            searchWrap.Click += (s, e) => searchBox.Focus();
             searchBox.HandleCreated += (s, e) => NativeMethods.SendMessageW(searchBox.Handle, 0x1501, (IntPtr)1, L.T("sel.search_placeholder"));
 
             var btnSearchClear = new Button
             {
                 Text = "✕",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Size = new Size(28, 24),
-                Location = new Point(324, 3),
+                Font = new Font("Segoe UI", 8.25f, FontStyle.Bold),
+                Size = new Size(26, 24),
+                Location = new Point(354, 5),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White,
                 ForeColor = Color.FromArgb(100, 116, 139),
@@ -114,82 +161,52 @@ namespace USBDeploy.UI
             searchPanel.Controls.Add(searchWrap);
             searchPanel.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
 
+            // ── Scrollable Card List ────────────────────────────────
             var contentPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoScroll = true,
-                Padding = new Padding(16, 10, 16, 10),
+                Padding = new Padding(20, 12, 20, 12),
                 BackColor = Color.FromArgb(241, 245, 249)
             };
 
-            var bottomPanel = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Color.White };
+            // ── Footer ──────────────────────────────────────────────
+            var bottomPanel = new Panel { Dock = DockStyle.Bottom, Height = 60, BackColor = Color.FromArgb(248, 250, 252) };
             bottomPanel.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
 
             var statusLabel = new Label
             {
                 AutoSize = false,
                 AutoEllipsis = true,
-                Size = new Size(270, 20),
-                Font = new Font("Segoe UI", 9f),
-                Location = new Point(64, 23),
+                Size = new Size(310, 22),
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Location = new Point(20, 19),
                 ForeColor = Color.FromArgb(71, 85, 105)
             };
             bottomPanel.Controls.Add(statusLabel);
 
             UiAction chosenAction = UiAction.Cancel;
-            var btnPrinter = new Button
-            {
-                Text = "",
-                Image = UiHelpers.MakePrinterGlyph(Color.FromArgb(29, 78, 216), 18),
-                ImageAlign = ContentAlignment.MiddleCenter,
-                Size = new Size(38, 36),
-                Location = new Point(16, 15),
-                BackColor = Color.FromArgb(239, 246, 255),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            btnPrinter.FlatAppearance.BorderColor = Color.FromArgb(147, 197, 253);
-            btnPrinter.FlatAppearance.MouseOverBackColor = Color.FromArgb(219, 234, 254);
+            ModernButton btnPrinter = UiHelpers.MakeBtn("", "icon", 38, 34);
+            btnPrinter.Image = UiHelpers.MakePrinterGlyph(Color.FromArgb(29, 78, 216), 17);
+            btnPrinter.Location = new Point(362, 13);
             bottomPanel.Controls.Add(btnPrinter);
 
-            var btnStart = new Button
-            {
-                Text = L.T("sel.btn_start"),
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Size = new Size(122, 36),
-                Location = new Point(386, 15),
-                BackColor = Color.FromArgb(22, 163, 74),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            btnStart.FlatAppearance.BorderSize = 0;
-            btnStart.FlatAppearance.MouseOverBackColor = Color.FromArgb(21, 128, 61);
-            bottomPanel.Controls.Add(btnStart);
-
-            var btnCancel = new Button
-            {
-                Text = L.T("sel.btn_cancel"),
-                Font = new Font("Segoe UI", 9.5f),
-                Size = new Size(88, 36),
-                Location = new Point(516, 15),
-                BackColor = Color.FromArgb(226, 232, 240),
-                ForeColor = Color.FromArgb(51, 65, 85),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                DialogResult = DialogResult.Cancel
-            };
-            btnCancel.FlatAppearance.BorderSize = 0;
-            btnCancel.FlatAppearance.MouseOverBackColor = Color.FromArgb(203, 213, 225);
+            ModernButton btnCancel = UiHelpers.MakeBtn(L.T("sel.btn_cancel"), "outline", 86, 34);
+            btnCancel.Location = new Point(408, 13);
+            btnCancel.DialogResult = DialogResult.Cancel;
             bottomPanel.Controls.Add(btnCancel);
+
+            ModernButton btnStart = UiHelpers.MakeBtn(L.T("sel.btn_start"), "primary", 128, 34);
+            btnStart.Location = new Point(502, 13);
+            bottomPanel.Controls.Add(btnStart);
 
             form.AcceptButton = btnStart;
             form.CancelButton = btnCancel;
 
-            searchBox.Enter += (s, e) => { form.AcceptButton = null; };
-            searchBox.Leave += (s, e) => { form.AcceptButton = btnStart; };
+            searchBox.Enter += (s, e) => { form.AcceptButton = null; searchWrap.Invalidate(); };
+            searchBox.Leave += (s, e) => { form.AcceptButton = btnStart; searchWrap.Invalidate(); };
             searchBox.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter)
@@ -226,16 +243,24 @@ namespace USBDeploy.UI
                     {
                         if (b.Item.group == "app") appCnt++; else sysCnt++;
                         if (b.Item.id == "RUN_SYSPREP") sysprepChecked = true;
-                        b.Row.BackColor = Color.White;
-                        b.Strip.BackColor = b.Item.id == "RUN_SYSPREP" ? Color.FromArgb(217, 119, 6) : Color.FromArgb(37, 99, 235);
-                        b.CheckBox.ForeColor = Color.FromArgb(15, 23, 42);
+                        b.Row.FillColor = Color.White;
+                        b.Row.BorderCol = b.Item.id == "RUN_SYSPREP"
+                            ? Color.FromArgb(252, 211, 77)
+                            : Color.FromArgb(191, 219, 254);
+                        b.NameLabel.ForeColor = Color.FromArgb(15, 23, 42);
+                        b.NameLabel.BackColor = Color.White;
+                        if (b.DescLabel != null) b.DescLabel.BackColor = Color.White;
                     }
                     else
                     {
-                        b.Row.BackColor = Color.FromArgb(248, 250, 252);
-                        b.Strip.BackColor = Color.FromArgb(203, 213, 225);
-                        b.CheckBox.ForeColor = Color.FromArgb(100, 116, 139);
+                        b.Row.FillColor = Color.FromArgb(250, 251, 253);
+                        b.Row.BorderCol = Color.FromArgb(226, 232, 240);
+                        b.NameLabel.ForeColor = Color.FromArgb(100, 116, 139);
+                        b.NameLabel.BackColor = Color.FromArgb(250, 251, 253);
+                        if (b.DescLabel != null) b.DescLabel.BackColor = Color.FromArgb(250, 251, 253);
                     }
+                    b.CheckBox.Invalidate();
+                    if (b.Badge != null) b.Badge.Invalidate();
                     b.Row.Invalidate();
                     if (b.ComboBox != null) b.ComboBox.Enabled = chk;
                 }
@@ -245,18 +270,20 @@ namespace USBDeploy.UI
                 if (sysprepChecked)
                 {
                     btnStart.Text = L.T("sel.btn_sysprep");
-                    btnStart.Size = new Size(166, 36);
-                    btnStart.Location = new Point(342, 15);
-                    btnStart.BackColor = Color.FromArgb(217, 119, 6);
-                    btnStart.FlatAppearance.MouseOverBackColor = Color.FromArgb(180, 83, 9);
+                    btnStart.Size = new Size(172, 34);
+                    btnStart.Location = new Point(458, 13);
+                    btnStart.SetKind("amber");
+                    btnCancel.Location = new Point(364, 13);
+                    btnPrinter.Location = new Point(318, 13);
                 }
                 else
                 {
                     btnStart.Text = L.T("sel.btn_start");
-                    btnStart.Size = new Size(122, 36);
-                    btnStart.Location = new Point(386, 15);
-                    btnStart.BackColor = hasAny ? Color.FromArgb(22, 163, 74) : Color.FromArgb(148, 163, 184);
-                    btnStart.FlatAppearance.MouseOverBackColor = Color.FromArgb(21, 128, 61);
+                    btnStart.Size = new Size(128, 34);
+                    btnStart.Location = new Point(502, 13);
+                    btnStart.SetKind("primary");
+                    btnCancel.Location = new Point(408, 13);
+                    btnPrinter.Location = new Point(362, 13);
                 }
 
                 if (!hasAny)
@@ -277,9 +304,9 @@ namespace USBDeploy.UI
                 {
                     Text = text,
                     AutoSize = true,
-                    Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                    ForeColor = Color.FromArgb(71, 85, 105),
-                    Margin = new Padding(2, topPad, 0, 5)
+                    Font = new Font("Segoe UI", 8.25f, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(100, 116, 139),
+                    Margin = new Padding(2, topPad, 0, 6)
                 };
                 contentPanel.Controls.Add(lbl);
                 return lbl;
@@ -292,41 +319,52 @@ namespace USBDeploy.UI
                     string dispName = item.GetDisplayName(L.IsEn);
                     string dispDesc = item.GetDisplayDesc(L.IsEn);
                     bool hasDesc = !string.IsNullOrWhiteSpace(dispDesc);
-                    int h = hasDesc ? 44 : 34;
+                    bool hasVariants = (item.variants != null && item.variants.Count > 0);
+                    int h = hasDesc ? 56 : 46;
 
-                    var row = new Panel
+                    var row = new RoundedCard
                     {
-                        Size = new Size(562, h),
-                        Margin = new Padding(0, 0, 0, 5),
-                        BackColor = Color.White,
+                        Size = new Size(592, h),
+                        Radius = 7,
+                        Margin = new Padding(0, 0, 0, 8),
+                        FillColor = Color.White,
+                        BorderCol = Color.FromArgb(226, 232, 240),
                         Cursor = Cursors.Hand
                     };
 
-                    var strip = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = Color.FromArgb(37, 99, 235) };
-                    row.Controls.Add(strip);
+                    var cb = new ModernCheck
+                    {
+                        Checked = item.defaultChecked,
+                        Location = new Point(14, (h - 18) / 2)
+                    };
+                    cb.CheckedChanged += (s, e) => updateSummary();
+                    row.Controls.Add(cb);
 
                     var pic = new PictureBox
                     {
-                        Size = new Size(20, 20),
-                        SizeMode = PictureBoxSizeMode.Zoom,
-                        Location = new Point(12, hasDesc ? 12 : 7),
+                        Size = new Size(28, 28),
+                        SizeMode = PictureBoxSizeMode.Normal,
+                        Location = new Point(44, (h - 28) / 2),
                         Image = UiHelpers.ResolveItemIcon(item, setupDir, null),
+                        BackColor = Color.Transparent,
                         Cursor = Cursors.Hand
                     };
                     row.Controls.Add(pic);
 
-                    var cb = new CheckBox
+                    int maxTextW = hasVariants ? 310 : 400;
+                    var nameLbl = new Label
                     {
                         Text = dispName,
-                        Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                        Font = new Font("Segoe UI", 9.75f, FontStyle.Bold),
                         ForeColor = Color.FromArgb(15, 23, 42),
-                        Checked = item.defaultChecked,
-                        AutoSize = true,
-                        Location = new Point(38, hasDesc ? 4 : 7),
+                        BackColor = Color.White,
+                        AutoSize = false,
+                        AutoEllipsis = true,
+                        Size = new Size(maxTextW, 20),
+                        Location = new Point(84, hasDesc ? 9 : 13),
                         Cursor = Cursors.Hand
                     };
-                    cb.CheckedChanged += (s, e) => updateSummary();
-                    row.Controls.Add(cb);
+                    row.Controls.Add(nameLbl);
 
                     Label descLbl = null;
                     if (hasDesc)
@@ -336,22 +374,26 @@ namespace USBDeploy.UI
                             Text = dispDesc,
                             Font = new Font("Segoe UI", 8.5f),
                             ForeColor = item.isDynamic ? Color.FromArgb(37, 99, 235) : Color.FromArgb(100, 116, 139),
-                            AutoSize = true,
-                            Location = new Point(57, 24),
+                            BackColor = Color.White,
+                            AutoSize = false,
+                            AutoEllipsis = true,
+                            Size = new Size(maxTextW, 18),
+                            Location = new Point(84, 30),
                             Cursor = Cursors.Hand
                         };
                         row.Controls.Add(descLbl);
                     }
 
                     ComboBox combo = null;
-                    if (item.variants != null && item.variants.Count > 0)
+                    PillBadge badge = null;
+                    if (hasVariants)
                     {
                         combo = new ComboBox
                         {
                             DropDownStyle = ComboBoxStyle.DropDownList,
-                            Font = new Font("Segoe UI", 9f),
-                            Size = new Size(172, 24),
-                            Location = new Point(378, hasDesc ? 9 : 5),
+                            Font = new Font("Segoe UI", 8.75f),
+                            Size = new Size(170, 24),
+                            Location = new Point(408, (h - 24) / 2),
                             Enabled = cb.Checked
                         };
                         foreach (var v in item.variants) combo.Items.Add(v.label);
@@ -367,22 +409,59 @@ namespace USBDeploy.UI
                         };
                         row.Controls.Add(combo);
                     }
-
-                    row.Tag = cb;
-                    row.Paint += (s, e) =>
+                    else
                     {
-                        Color borderColor = cb.Checked ? Color.FromArgb(191, 219, 254) : Color.FromArgb(226, 232, 240);
-                        using (var pen = new Pen(borderColor, 1))
-                            e.Graphics.DrawRectangle(pen, 0, 0, row.Width - 1, row.Height - 1);
+                        string pTxt, pTheme;
+                        GetItemPillInfo(item, out pTxt, out pTheme);
+                        badge = new PillBadge
+                        {
+                            Location = new Point(502, (h - 22) / 2),
+                            Width = 76,
+                            Height = 22,
+                            Cursor = Cursors.Hand
+                        };
+                        badge.SetPill(pTxt, pTheme, true);
+                        row.Controls.Add(badge);
+                    }
+
+                    EventHandler onHoverIn = (s, e) =>
+                    {
+                        row.BorderCol = Color.FromArgb(147, 197, 253);
+                        row.Invalidate();
                     };
+                    EventHandler onHoverOut = (s, e) =>
+                    {
+                        if (!row.ClientRectangle.Contains(row.PointToClient(Cursor.Position)))
+                        {
+                            row.BorderCol = cb.Checked
+                                ? (item.id == "RUN_SYSPREP" ? Color.FromArgb(252, 211, 77) : Color.FromArgb(191, 219, 254))
+                                : Color.FromArgb(226, 232, 240);
+                            row.Invalidate();
+                        }
+                    };
+                    row.MouseEnter += onHoverIn;
+                    row.MouseLeave += onHoverOut;
+                    nameLbl.MouseEnter += onHoverIn;
+                    nameLbl.MouseLeave += onHoverOut;
+                    if (descLbl != null) { descLbl.MouseEnter += onHoverIn; descLbl.MouseLeave += onHoverOut; }
 
                     EventHandler toggle = (s, e) => cb.Checked = !cb.Checked;
                     row.Click += toggle;
-                    strip.Click += toggle;
                     pic.Click += toggle;
+                    nameLbl.Click += toggle;
                     if (descLbl != null) descLbl.Click += toggle;
+                    if (badge != null) badge.Click += toggle;
 
-                    bindings.Add(new RowBinding { Item = item, Row = row, Strip = strip, CheckBox = cb, DescLabel = descLbl, ComboBox = combo });
+                    bindings.Add(new RowBinding
+                    {
+                        Item = item,
+                        Row = row,
+                        CheckBox = cb,
+                        NameLabel = nameLbl,
+                        DescLabel = descLbl,
+                        Badge = badge,
+                        ComboBox = combo
+                    });
                     contentPanel.Controls.Add(row);
                 }
             };
@@ -469,6 +548,7 @@ namespace USBDeploy.UI
                 }
 
                 contentPanel.ResumeLayout(false);
+                UiHelpers.DisableMnemonics(contentPanel);
                 applyFilter();
                 updateSummary();
             };
@@ -522,19 +602,9 @@ namespace USBDeploy.UI
             Func<string> getNoneLbl = () => (manifest.presets != null && manifest.presets.ContainsKey("none"))
                 ? manifest.presets["none"].GetLabel(L.IsEn, L.T("sel.btn_clear")) : L.T("sel.btn_clear");
 
-            var btnAll = new Button
-            {
-                Text = getAllLbl(),
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Size = new Size(144, 30),
-                Location = new Point(380, 8),
-                BackColor = Color.FromArgb(239, 246, 255),
-                ForeColor = Color.FromArgb(29, 78, 216),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            btnAll.FlatAppearance.BorderColor = Color.FromArgb(191, 219, 254);
-            btnAll.FlatAppearance.MouseOverBackColor = Color.FromArgb(219, 234, 254);
+            ModernButton btnAll = UiHelpers.MakeBtn(getAllLbl(), "outline", 142, 34);
+            btnAll.Location = new Point(414, 9);
+            btnAll.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             btnAll.Click += (s, e) =>
             {
                 foreach (var b in bindings)
@@ -547,19 +617,9 @@ namespace USBDeploy.UI
             tipAll.SetToolTip(btnAll, L.T("sel.tip_all"));
             tipAll.SetToolTip(btnPrinter, L.T("prt.opt_name"));
 
-            var btnClear = new Button
-            {
-                Text = getNoneLbl(),
-                Font = new Font("Segoe UI", 8.5f),
-                Size = new Size(74, 30),
-                Location = new Point(530, 8),
-                BackColor = Color.White,
-                ForeColor = Color.FromArgb(71, 85, 105),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            btnClear.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-            btnClear.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
+            ModernButton btnClear = UiHelpers.MakeBtn(getNoneLbl(), "outline", 70, 34);
+            btnClear.Location = new Point(560, 9);
+            btnClear.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             btnClear.Click += (s, e) =>
             {
                 foreach (var b in bindings)
@@ -568,10 +628,12 @@ namespace USBDeploy.UI
             };
             searchPanel.Controls.Add(btnClear);
 
+            Action refreshLicensePill = null;
             Action applyUiLang = () =>
             {
                 form.Text = L.T("app.title");
                 titleLabel.Text = L.T("sel.title");
+                subLabel.Text = L.T("sel.subtitle");
                 if (searchBox.IsHandleCreated)
                     NativeMethods.SendMessageW(searchBox.Handle, 0x1501, (IntPtr)1, L.T("sel.search_placeholder"));
                 btnAll.Text = getAllLbl();
@@ -584,15 +646,66 @@ namespace USBDeploy.UI
                 btnCancel.Text = L.T("sel.btn_cancel");
                 foreach (var b in bindings)
                 {
-                    b.CheckBox.Text = b.Item.GetDisplayName(L.IsEn);
+                    b.NameLabel.Text = b.Item.GetDisplayName(L.IsEn);
                     if (b.DescLabel != null) b.DescLabel.Text = b.Item.GetDisplayDesc(L.IsEn);
+                    if (b.Badge != null)
+                    {
+                        string pTxt, pTheme;
+                        GetItemPillInfo(b.Item, out pTxt, out pTheme);
+                        b.Badge.SetPill(pTxt, pTheme, true);
+                    }
                 }
                 updateSummary();
+                if (refreshLicensePill != null) refreshLicensePill();
             };
 
             Action syncLangBtn;
-            var langSwitcher = UiHelpers.CreateLangSwitcher(new Point(534, 13), applyUiLang, out syncLangBtn);
+            var langSwitcher = UiHelpers.CreateLangSwitcher(new Point(550, 19), applyUiLang, out syncLangBtn);
             headerPanel.Controls.Add(langSwitcher);
+
+            var pillLicense = new PillBadge
+            {
+                Location = new Point(440, 24),
+                Width = 100,
+                Height = 22,
+                Cursor = Cursors.Hand,
+                Visible = !string.IsNullOrEmpty(LicenseService.ActiveKey)
+            };
+            refreshLicensePill = () =>
+            {
+                if (string.IsNullOrEmpty(LicenseService.ActiveKey))
+                {
+                    pillLicense.Visible = false;
+                    return;
+                }
+                pillLicense.Visible = true;
+                if (LicenseService.ActiveIsLifetime)
+                {
+                    pillLicense.SetPill(L.T("sel.lic_lifetime"), "green", true);
+                    tipAll.SetToolTip(pillLicense, L.F("sel.lic_tip_lifetime", LicenseService.ActiveUsbId));
+                }
+                else
+                {
+                    int rem = LicenseService.ActiveDaysRemaining;
+                    string txt = rem == 0
+                        ? L.T("sel.lic_today_renew")
+                        : (rem <= 7 ? L.F("sel.lic_soon_renew", rem) : L.F("sel.lic_days", rem));
+                    string theme = rem <= 7 ? "amber" : (rem <= 30 ? "blue" : "slate");
+                    pillLicense.SetPill(txt, theme, true);
+                    tipAll.SetToolTip(pillLicense, L.F("sel.lic_tip_days", LicenseService.ActiveExpiryDisplay, rem, LicenseService.ActiveUsbId));
+                }
+            };
+            pillLicense.Click += (s, e) =>
+            {
+                string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+                if (LicenseForm.Show(exeDir, LicenseService.ActiveUsbId, LicenseService.ActiveSourceLabel,
+                    LicenseService.ActiveKey, "", LicenseService.ActiveExpiryDisplay, true))
+                {
+                    refreshLicensePill();
+                }
+            };
+            headerPanel.Controls.Add(pillLicense);
+            refreshLicensePill();
 
             btnPrinter.Click += (s, e) =>
             {
@@ -602,7 +715,6 @@ namespace USBDeploy.UI
             form.Controls.Add(contentPanel);
             form.Controls.Add(searchPanel);
             form.Controls.Add(headerPanel);
-            form.Controls.Add(accentStrip);
             form.Controls.Add(bottomPanel);
 
             contentPanel.ResumeLayout(false);

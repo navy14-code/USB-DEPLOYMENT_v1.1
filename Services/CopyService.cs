@@ -53,6 +53,7 @@ namespace USBDeploy.Services
                 string selfExe = Process.GetCurrentProcess().MainModule.FileName;
                 string dstExe = Path.Combine(ConfigService.TempDir, "usb.exe");
                 File.Copy(selfExe, dstExe, true);
+                LicenseService.StampStage2Session(cfg);
                 ConfigService.SaveConfig(cfg, Path.Combine(ConfigService.TempDir, "SetupConfig.json"));
 
                 var allItems = ConfigService.MergeAllItems(manifest, cfg);

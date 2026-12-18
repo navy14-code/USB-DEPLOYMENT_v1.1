@@ -152,6 +152,46 @@
       "type": "system_tweaks"
     },
     {
+      "id": "TWEAK_LOCALE_VN",
+      "name": "Đặt múi giờ UTC+7 & ngày dd/MM/yyyy",
+      "name_en": "Set UTC+7 Timezone & dd/MM/yyyy Date",
+      "group": "system",
+      "phase": "main",
+      "defaultChecked": false,
+      "type": "tweak_locale_vn"
+    },
+    {
+      "id": "TWEAK_WIN_UPDATE",
+      "name": "Windows Update",
+      "name_en": "Windows Update",
+      "group": "system",
+      "phase": "main",
+      "defaultChecked": false,
+      "variants": [
+        { "label": "Tạm hoãn 35 ngày", "file": "pause" },
+        { "label": "Bật tự động", "file": "enable" }
+      ],
+      "type": "tweak_win_update"
+    },
+    {
+      "id": "TWEAK_SHORTCUTS",
+      "name": "Tạo shortcut Chrome & Office ra Desktop",
+      "name_en": "Create Chrome & Office Desktop Shortcuts",
+      "group": "system",
+      "phase": "end",
+      "defaultChecked": false,
+      "type": "tweak_shortcuts"
+    },
+    {
+      "id": "TWEAK_DEFAULT_APPS",
+      "name": "Đặt Chrome & Foxit làm ứng dụng mặc định",
+      "name_en": "Set Chrome & Foxit as Default Apps",
+      "group": "system",
+      "phase": "end",
+      "defaultChecked": false,
+      "type": "tweak_default_apps"
+    },
+    {
       "id": "PURGE_OFFICE_OEM",
       "name": "Gỡ Office cài sẵn (OEM / Microsoft 365)",
       "name_en": "Remove Pre-installed Office (OEM / Microsoft 365)",

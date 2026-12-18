@@ -62,6 +62,57 @@ namespace USBDeploy.Services
             return false;
         }
 
+        private static string FindFirstExistingPath(params string[] candidates)
+        {
+            foreach (string c in candidates)
+            {
+                if (string.IsNullOrEmpty(c)) continue;
+                string exp = Environment.ExpandEnvironmentVariables(c).Trim('"');
+                if (File.Exists(exp)) return exp;
+            }
+            return null;
+        }
+
+        private static string FindAppExecutable(string appPathsExe, params string[] fallbackPaths)
+        {
+            if (!string.IsNullOrEmpty(appPathsExe))
+            {
+                foreach (string regBase in new[]
+                {
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + appPathsExe,
+                    @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\" + appPathsExe
+                })
+                {
+                    try
+                    {
+                        using (var rk = Registry.LocalMachine.OpenSubKey(regBase))
+                        {
+                            if (rk != null)
+                            {
+                                string val = (rk.GetValue(null) as string ?? "").Trim().Trim('"');
+                                if (!string.IsNullOrEmpty(val) && File.Exists(val)) return val;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            return FindFirstExistingPath(fallbackPaths);
+        }
+
+        private static bool CreateDesktopShortcut(string linkFileName, string targetExe, string workDirOverride = null)
+        {
+            if (string.IsNullOrEmpty(targetExe) || !File.Exists(targetExe)) return false;
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string lnkPath = Path.Combine(desktop, linkFileName);
+            string workDir = string.IsNullOrEmpty(workDirOverride) ? Path.GetDirectoryName(targetExe) : workDirOverride;
+            string psCmd = string.Format(
+                "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{0}');$s.TargetPath='{1}';$s.WorkingDirectory='{2}';$s.IconLocation='{1},0';$s.Save()",
+                lnkPath.Replace("'", "''"), targetExe.Replace("'", "''"), (workDir ?? "").Replace("'", "''"));
+            ConfigService.RunCommandCapture("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + psCmd + "\"");
+            return File.Exists(lnkPath);
+        }
+
         private static int RunProcessWait(string exe, string args)
         {
             var psi = new ProcessStartInfo
@@ -208,11 +259,7 @@ namespace USBDeploy.Services
                         }
                         catch { }
 
-                        string lnkPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "UniKey.lnk");
-                        string psCmd = string.Format(
-                            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{0}');$s.TargetPath='{1}';$s.WorkingDirectory='{2}';$s.IconLocation='{1},0';$s.Save()",
-                            lnkPath.Replace("'", "''"), dstExe.Replace("'", "''"), dstDir.Replace("'", "''"));
-                        ConfigService.RunCommandCapture("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + psCmd + "\"");
+                        bool okLnk = CreateDesktopShortcut("UniKey.lnk", dstExe, dstDir);
 
                         using (var rk = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
                         {
@@ -222,7 +269,7 @@ namespace USBDeploy.Services
                         if (!Process.GetProcessesByName("UniKeyNT").Any())
                             Process.Start(new ProcessStartInfo { FileName = dstExe, WorkingDirectory = dstDir });
 
-                        if (File.Exists(lnkPath))
+                        if (okLnk)
                             setResult(item.id, dispName, "SUCCESS", L.T("inst.uni_ok"), "");
                         else
                             setResult(item.id, dispName, "FAILED", L.T("inst.uni_lnk_fail"), dstExe);
@@ -254,6 +301,152 @@ namespace USBDeploy.Services
                             setResult(item.id, dispName, "SUCCESS", L.T("inst.twk_ok"), "");
                         else
                             setResult(item.id, dispName, "FAILED", L.T("inst.twk_fail"), "");
+                        break;
+                    }
+
+                    case "tweak_locale_vn":
+                    {
+                        int tzCode = ConfigService.RunCommandCapture("tzutil.exe", "/s \"SE Asia Standard Time\"");
+                        using (var rk = Registry.CurrentUser.CreateSubKey(@"Control Panel\International"))
+                        {
+                            if (rk != null)
+                            {
+                                rk.SetValue("sShortDate", "dd/MM/yyyy", RegistryValueKind.String);
+                                rk.SetValue("sLongDate", "dddd, dd MMMM, yyyy", RegistryValueKind.String);
+                                rk.SetValue("sShortTime", "HH:mm", RegistryValueKind.String);
+                                rk.SetValue("sTimeFormat", "HH:mm:ss", RegistryValueKind.String);
+                            }
+                        }
+                        UIntPtr dummy;
+                        NativeMethods.SendMessageTimeoutW((IntPtr)0xFFFF, 0x001A, UIntPtr.Zero, "Intl", 0x0002, 1000, out dummy);
+                        if (tzCode == 0)
+                            setResult(item.id, dispName, "SUCCESS", L.T("inst.twk_loc_ok"), "");
+                        else
+                            setResult(item.id, dispName, "FAILED", L.F("inst.twk_loc_fail", tzCode), "");
+                        break;
+                    }
+
+                    case "tweak_win_update":
+                    {
+                        string mode = (cfg.variants != null && cfg.variants.ContainsKey(item.id) && !string.IsNullOrEmpty(cfg.variants[item.id]))
+                            ? cfg.variants[item.id] : "pause";
+                        try
+                        {
+                            using (var rk = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings"))
+                            {
+                                if (mode == "enable")
+                                {
+                                    foreach (string valName in new[] {
+                                        "PauseFeatureUpdatesStartTime", "PauseFeatureUpdatesEndTime",
+                                        "PauseQualityUpdatesStartTime", "PauseQualityUpdatesEndTime",
+                                        "PauseUpdatesExpiryTime" })
+                                    {
+                                        try { rk.DeleteValue(valName, false); } catch { }
+                                    }
+                                    ConfigService.RunCommandCapture("sc.exe", "config wuauserv start= demand");
+                                    setResult(item.id, dispName, "SUCCESS", L.T("inst.twk_wu_enabled"), "");
+                                }
+                                else
+                                {
+                                    string startIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+                                    string endIso = DateTime.UtcNow.AddDays(35).ToString("yyyy-MM-ddTHH:mm:ssZ");
+                                    rk.SetValue("PauseFeatureUpdatesStartTime", startIso, RegistryValueKind.String);
+                                    rk.SetValue("PauseQualityUpdatesStartTime", startIso, RegistryValueKind.String);
+                                    rk.SetValue("PauseFeatureUpdatesEndTime", endIso, RegistryValueKind.String);
+                                    rk.SetValue("PauseQualityUpdatesEndTime", endIso, RegistryValueKind.String);
+                                    rk.SetValue("PauseUpdatesExpiryTime", endIso, RegistryValueKind.String);
+                                    setResult(item.id, dispName, "SUCCESS", L.T("inst.twk_wu_paused"), "");
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            setResult(item.id, dispName, "FAILED", L.F("inst.twk_wu_fail", ex.Message), "");
+                        }
+                        break;
+                    }
+
+                    case "tweak_shortcuts":
+                    {
+                        var apps = new[]
+                        {
+                            new { Name = "Google Chrome", Exe = "chrome.exe", Link = "Google Chrome.lnk", Paths = new[] { @"C:\Program Files\Google\Chrome\Application\chrome.exe", @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" } },
+                            new { Name = "Word", Exe = "WINWORD.EXE", Link = "Word.lnk", Paths = new[] { @"C:\Program Files\Microsoft Office\Office16\WINWORD.EXE", @"C:\Program Files (x86)\Microsoft Office\Office16\WINWORD.EXE", @"C:\Program Files\Microsoft Office\Root\Office16\WINWORD.EXE", @"C:\Program Files (x86)\Microsoft Office\Root\Office16\WINWORD.EXE", @"C:\Program Files\Microsoft Office\Office15\WINWORD.EXE", @"C:\Program Files (x86)\Microsoft Office\Office15\WINWORD.EXE" } },
+                            new { Name = "Excel", Exe = "EXCEL.EXE", Link = "Excel.lnk", Paths = new[] { @"C:\Program Files\Microsoft Office\Office16\EXCEL.EXE", @"C:\Program Files (x86)\Microsoft Office\Office16\EXCEL.EXE", @"C:\Program Files\Microsoft Office\Root\Office16\EXCEL.EXE", @"C:\Program Files (x86)\Microsoft Office\Root\Office16\EXCEL.EXE", @"C:\Program Files\Microsoft Office\Office15\EXCEL.EXE", @"C:\Program Files (x86)\Microsoft Office\Office15\EXCEL.EXE" } },
+                            new { Name = "PowerPoint", Exe = "POWERPNT.EXE", Link = "PowerPoint.lnk", Paths = new[] { @"C:\Program Files\Microsoft Office\Office16\POWERPNT.EXE", @"C:\Program Files (x86)\Microsoft Office\Office16\POWERPNT.EXE", @"C:\Program Files\Microsoft Office\Root\Office16\POWERPNT.EXE", @"C:\Program Files (x86)\Microsoft Office\Root\Office16\POWERPNT.EXE", @"C:\Program Files\Microsoft Office\Office15\POWERPNT.EXE", @"C:\Program Files (x86)\Microsoft Office\Office15\POWERPNT.EXE" } },
+                            new { Name = "Foxit Reader", Exe = "FoxitReader.exe", Link = "Foxit Reader.lnk", Paths = new[] { @"C:\Program Files (x86)\Foxit Software\Foxit Reader\FoxitReader.exe", @"C:\Program Files (x86)\Foxit Software\Foxit PDF Reader\FoxitPDFReader.exe", @"C:\Program Files\Foxit Software\Foxit PDF Reader\FoxitPDFReader.exe" } }
+                        };
+
+                        var created = new List<string>();
+                        foreach (var a in apps)
+                        {
+                            string exe = FindAppExecutable(a.Exe, a.Paths);
+                            if (exe == null && a.Name == "Foxit Reader")
+                                exe = FindAppExecutable("FoxitPDFReader.exe", a.Paths);
+                            if (exe != null && CreateDesktopShortcut(a.Link, exe))
+                                created.Add(a.Name);
+                        }
+
+                        if (created.Count > 0)
+                            setResult(item.id, dispName, "SUCCESS", L.F("inst.twk_sc_ok", created.Count, string.Join(", ", created)), "");
+                        else
+                            setResult(item.id, dispName, "SKIPPED", L.T("inst.twk_sc_none"), "");
+                        break;
+                    }
+
+                    case "tweak_default_apps":
+                    {
+                        bool hasChrome = FindFirstExistingPath(
+                            @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                            @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe") != null;
+
+                        string foxitProgId = null;
+                        foreach (string cand in new[] { "FoxitReader.Document", "FoxitPDFReader.Document", "FoxitPhantomPDF.Document" })
+                        {
+                            try
+                            {
+                                using (var rk = Registry.ClassesRoot.OpenSubKey(cand))
+                                {
+                                    if (rk != null) { foxitProgId = cand; break; }
+                                }
+                            }
+                            catch { }
+                        }
+
+                        if (!hasChrome && foxitProgId == null)
+                        {
+                            setResult(item.id, dispName, "SKIPPED", L.T("inst.twk_def_none"), "");
+                            break;
+                        }
+
+                        var sb = new StringBuilder();
+                        sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+                        sb.AppendLine("<DefaultAssociations>");
+                        var applied = new List<string>();
+                        if (hasChrome)
+                        {
+                            sb.AppendLine("  <Association Identifier=\".htm\" ProgId=\"ChromeHTML\" ApplicationName=\"Google Chrome\" />");
+                            sb.AppendLine("  <Association Identifier=\".html\" ProgId=\"ChromeHTML\" ApplicationName=\"Google Chrome\" />");
+                            sb.AppendLine("  <Association Identifier=\"http\" ProgId=\"ChromeHTML\" ApplicationName=\"Google Chrome\" />");
+                            sb.AppendLine("  <Association Identifier=\"https\" ProgId=\"ChromeHTML\" ApplicationName=\"Google Chrome\" />");
+                            applied.Add("Chrome");
+                        }
+                        if (foxitProgId != null)
+                        {
+                            sb.AppendLine(string.Format("  <Association Identifier=\".pdf\" ProgId=\"{0}\" ApplicationName=\"Foxit Reader\" />", foxitProgId));
+                            applied.Add("Foxit");
+                        }
+                        sb.AppendLine("</DefaultAssociations>");
+
+                        string xmlPath = Path.Combine(Path.GetTempPath(), "usbdeploy_default_apps.xml");
+                        File.WriteAllText(xmlPath, sb.ToString(), new UTF8Encoding(false));
+                        int dismCode = ConfigService.RunCommandCapture("dism.exe", "/Online /Import-DefaultAppAssociations:\"" + xmlPath + "\"");
+                        try { File.Delete(xmlPath); } catch { }
+
+                        if (dismCode == 0)
+                            setResult(item.id, dispName, "SUCCESS", L.F("inst.twk_def_ok", string.Join(" & ", applied)), "");
+                        else
+                            setResult(item.id, dispName, "FAILED", L.F("inst.twk_def_fail", dismCode), "");
                         break;
                     }
 

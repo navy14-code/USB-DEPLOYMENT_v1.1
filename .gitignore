@@ -1,0 +1,4 @@
+Services/LicenseSecret.cs
+*.exe
+*.pdb
+license.key

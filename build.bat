@@ -11,6 +11,12 @@ if not exist "%CSC%" (
     exit /b 1
 )
 
+if not exist "%SRC%\Services\LicenseSecret.cs" (
+    if exist "%SRC%\Services\LicenseSecret.cs.template" (
+        copy /y "%SRC%\Services\LicenseSecret.cs.template" "%SRC%\Services\LicenseSecret.cs" >nul
+    )
+)
+
 echo [BUILD] Dang bien dich usb.exe...
 "%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ ^
     "/out:%OUT%" ^
@@ -27,6 +33,8 @@ echo [BUILD] Dang bien dich usb.exe...
     "%SRC%\Models\AppModels.cs" ^
     "%SRC%\Services\NativeMethods.cs" ^
     "%SRC%\Services\Localization.cs" ^
+    "%SRC%\Services\LicenseSecret.cs" ^
+    "%SRC%\Services\LicenseService.cs" ^
     "%SRC%\Services\ConfigService.cs" ^
     "%SRC%\Services\UsbScanner.cs" ^
     "%SRC%\Services\CopyService.cs" ^
@@ -35,6 +43,7 @@ echo [BUILD] Dang bien dich usb.exe...
     "%SRC%\Services\AppInstaller.cs" ^
     "%SRC%\Services\PrinterService.cs" ^
     "%SRC%\UI\UiHelpers.cs" ^
+    "%SRC%\UI\LicenseForm.cs" ^
     "%SRC%\UI\SelectionForm.cs" ^
     "%SRC%\UI\ProgressForm.cs" ^
     "%SRC%\UI\DeployResultForm.cs" ^

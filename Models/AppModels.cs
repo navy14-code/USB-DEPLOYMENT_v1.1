@@ -73,6 +73,8 @@ namespace USBDeploy.Models
         public string createdAt { get; set; }
         public string lang { get; set; }
         public bool runPrinterAfter { get; set; }
+        public string stage2Token { get; set; }
+        public string stage2Expires { get; set; }
         public List<string> selected { get; set; }
         public Dictionary<string, string> variants { get; set; }
         public List<AppItem> customItems { get; set; }

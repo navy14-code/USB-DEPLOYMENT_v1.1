@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -13,6 +15,16 @@ namespace USBDeploy.UI
 {
     public static class DeployResultForm
     {
+        private static string GetPillThemeForStatus(string code)
+        {
+            if (code == "SUCCESS") return "green";
+            if (code == "INSTALLING") return "blue";
+            if (code == "SKIPPED") return "blue";
+            if (code == "FAILED") return "amber";
+            if (code == "ERROR") return "red";
+            return "slate";
+        }
+
         public static int RunStage2(string workDir, string cfgPath)
         {
             try { if (File.Exists(ConfigService.LogPath)) File.Delete(ConfigService.LogPath); } catch { }
@@ -35,107 +47,248 @@ namespace USBDeploy.UI
                 return 1;
             }
 
+            if (!LicenseService.VerifyStage2Session(cfg))
+            {
+                AppInstaller.WriteLog(L.T("lic.err_stage2"), "ERROR");
+                MessageBox.Show(L.T("lic.err_stage2"),
+                    L.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
+
             var allItems = ConfigService.MergeAllItems(manifest, cfg);
             var selectedRaw = allItems.Where(i => cfg.selected.Contains(i.id)).ToList();
             var orderedItems = new List<AppItem>();
             orderedItems.AddRange(selectedRaw.Where(i => i.phase != "end"));
             var endList = selectedRaw.Where(i => i.phase == "end").ToList();
             orderedItems.AddRange(endList.Where(i => i.type == "purge_office_oem"));
-            orderedItems.AddRange(endList.Where(i => i.type != "purge_office_oem"));
+            orderedItems.AddRange(endList.Where(i => i.type != "purge_office_oem" && !(i.type ?? "").StartsWith("tweak_")));
+            orderedItems.AddRange(endList.Where(i => (i.type ?? "").StartsWith("tweak_")));
 
             int finalExitCode = 0;
             string phase = "run";
             int closeRem = 10;
+            bool allowClose = false;
 
             var form = new Form
             {
                 Text = L.T("app.title"),
-                ClientSize = new Size(650, 500),
+                ClientSize = new Size(660, 500),
                 StartPosition = FormStartPosition.CenterScreen,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
                 MinimizeBox = true,
-                ControlBox = false,
                 TopMost = false,
                 Font = new Font("Segoe UI", 9.5f),
                 BackColor = Color.FromArgb(241, 245, 249),
                 Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application
             };
+            form.FormClosing += (s, e) =>
+            {
+                if (!allowClose && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+            };
 
-            var topBar = new Panel { Dock = DockStyle.Top, Height = 5, BackColor = Color.FromArgb(37, 99, 235) };
+            // ── Hero Header ─────────────────────────────────────────
             var headerPanel = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Color.White };
+            var picHdr = new PictureBox
+            {
+                Size = new Size(38, 38),
+                Location = new Point(20, 17),
+                SizeMode = PictureBoxSizeMode.Normal,
+                Image = UiHelpers.MakeHeroIcon("copy", "blue", 38)
+            };
+            var lblTitle = new Label
+            {
+                Text = L.T("res.title_run"),
+                Font = new Font("Segoe UI", 12.25f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(15, 23, 42),
+                Location = new Point(70, 13),
+                Size = new Size(442, 24),
+                AutoEllipsis = true
+            };
+            var lblSub = new Label
+            {
+                Text = L.T("res.sub_run"),
+                Font = new Font("Segoe UI", 8.75f),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                Location = new Point(71, 39),
+                Size = new Size(442, 20),
+                AutoEllipsis = true
+            };
+            var pillSummary = new PillBadge
+            {
+                Location = new Point(530, 25),
+                Width = 110,
+                Height = 22
+            };
+            pillSummary.SetPill(L.IsEn ? "Running" : "Đang chạy", "blue", true);
 
-            var lblTitle = new Label { Text = L.T("res.title_run"), Font = new Font("Segoe UI", 13f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), Location = new Point(18, 12), AutoSize = true };
-            var lblSub = new Label { Text = L.T("res.sub_run"), Font = new Font("Segoe UI", 9f), ForeColor = Color.FromArgb(100, 116, 139), Location = new Point(19, 41), AutoSize = true };
-            headerPanel.Controls.Add(lblTitle);
-            headerPanel.Controls.Add(lblSub);
+            headerPanel.Controls.AddRange(new Control[] { picHdr, lblTitle, lblSub, pillSummary });
             headerPanel.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
 
-            var listPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 12, 16, 12), BackColor = Color.FromArgb(241, 245, 249) };
+            // ── Modern Rounded Table ────────────────────────────────
+            var listPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(20, 14, 20, 14),
+                BackColor = Color.FromArgb(241, 245, 249)
+            };
+            var tblCard = new RoundedCard
+            {
+                Dock = DockStyle.Fill,
+                Radius = 7,
+                FillColor = Color.White,
+                BorderCol = Color.FromArgb(203, 213, 225),
+                Padding = new Padding(2, 36, 2, 2)
+            };
+
+            // Table Header Row painted inside top of tblCard
+            var tblHdr = new Panel
+            {
+                Location = new Point(2, 2),
+                Size = new Size(616, 33),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = Color.FromArgb(248, 250, 252)
+            };
+            tblHdr.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                using (var fnt = new Font("Segoe UI", 8f, FontStyle.Bold))
+                {
+                    Color c = Color.FromArgb(100, 116, 139);
+                    TextRenderer.DrawText(g, L.T("res.col_item").ToUpperInvariant(), fnt,
+                        new Rectangle(14, 0, 210, 32), c, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                    TextRenderer.DrawText(g, L.T("res.col_status").ToUpperInvariant(), fnt,
+                        new Rectangle(228, 0, 114, 32), c, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                    TextRenderer.DrawText(g, L.T("res.col_detail").ToUpperInvariant(), fnt,
+                        new Rectangle(346, 0, 260, 32), c, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                }
+                using (var pen = new Pen(Color.FromArgb(226, 232, 240), 1f))
+                    g.DrawLine(pen, 0, tblHdr.Height - 1, tblHdr.Width, tblHdr.Height - 1);
+            };
+            tblCard.Controls.Add(tblHdr);
+
+            var rowHeightImg = new ImageList { ImageSize = new Size(1, 36) };
             var lv = new ListView
             {
                 Dock = DockStyle.Fill,
                 View = View.Details,
                 FullRowSelect = true,
-                GridLines = true,
-                HeaderStyle = ColumnHeaderStyle.Nonclickable,
-                Font = new Font("Segoe UI", 9f),
+                GridLines = false,
+                OwnerDraw = true,
+                HeaderStyle = ColumnHeaderStyle.None,
+                Font = new Font("Segoe UI", 9.25f),
                 BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.None,
+                SmallImageList = rowHeightImg
             };
-            lv.Columns.Add(L.T("res.col_item"), 215);
-            lv.Columns.Add(L.T("res.col_status"), 112);
-            lv.Columns.Add(L.T("res.col_detail"), 285);
+            lv.Columns.Add(L.T("res.col_item"), 224);
+            lv.Columns.Add(L.T("res.col_status"), 118);
+            lv.Columns.Add(L.T("res.col_detail"), 254);
+
+            var pillFont = new Font("Segoe UI", 7.75f, FontStyle.Bold);
+            var boldRowFont = new Font("Segoe UI", 9.25f, FontStyle.Bold);
+            var regRowFont = new Font("Segoe UI", 8.75f, FontStyle.Regular);
+
+            lv.DrawColumnHeader += (s, e) => { e.DrawDefault = false; };
+            lv.DrawItem += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                bool sel = e.Item.Selected;
+                using (var br = new SolidBrush(sel ? Color.FromArgb(248, 250, 252) : Color.White))
+                    g.FillRectangle(br, e.Bounds);
+                using (var pen = new Pen(Color.FromArgb(241, 245, 249), 1f))
+                    g.DrawLine(pen, e.Bounds.Left + 8, e.Bounds.Bottom - 1, e.Bounds.Right - 8, e.Bounds.Bottom - 1);
+            };
+            lv.DrawSubItem += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+                if (e.ColumnIndex == 0)
+                {
+                    var r = new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 14, e.Bounds.Height);
+                    TextRenderer.DrawText(g, e.SubItem.Text, boldRowFont, r, Color.FromArgb(15, 23, 42),
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                }
+                else if (e.ColumnIndex == 1)
+                {
+                    string code = (e.Item.Tag as string) ?? "PENDING";
+                    string theme = GetPillThemeForStatus(code);
+                    string txt = e.SubItem.Text ?? "";
+                    Size sz = TextRenderer.MeasureText(txt, pillFont);
+                    int pw = Math.Min(e.Bounds.Width - 8, Math.Max(68, sz.Width + 16));
+                    int ph = 22;
+                    var pillRect = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + (e.Bounds.Height - ph) / 2, pw, ph);
+                    UiHelpers.DrawPill(g, pillRect, txt, theme, pillFont);
+                }
+                else
+                {
+                    var r = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height);
+                    TextRenderer.DrawText(g, e.SubItem.Text, regRowFont, r, Color.FromArgb(71, 85, 105),
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                }
+            };
 
             var rowMap = new Dictionary<string, ListViewItem>();
             foreach (var it in orderedItems)
             {
-                var lvi = new ListViewItem(it.GetDisplayName(L.IsEn)) { UseItemStyleForSubItems = false };
-                var stSub = lvi.SubItems.Add(L.StatusLabel("PENDING"));
-                stSub.ForeColor = Color.FromArgb(100, 116, 139);
+                var lvi = new ListViewItem(it.GetDisplayName(L.IsEn))
+                {
+                    UseItemStyleForSubItems = false,
+                    Tag = "PENDING"
+                };
+                lvi.SubItems.Add(L.StatusLabel("PENDING"));
                 lvi.SubItems.Add("");
                 lv.Items.Add(lvi);
                 rowMap[it.id] = lvi;
             }
-            listPanel.Controls.Add(lv);
+            tblCard.Controls.Add(lv);
+            listPanel.Controls.Add(tblCard);
 
-            var footerPanel = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Color.White };
+            // ── Footer ──────────────────────────────────────────────
+            var footerPanel = new Panel { Dock = DockStyle.Bottom, Height = 60, BackColor = Color.FromArgb(248, 250, 252) };
             footerPanel.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Color.FromArgb(226, 232, 240) });
-            var btnPrinter = new Button
-            {
-                Text = "",
-                Image = UiHelpers.MakePrinterGlyph(Color.FromArgb(29, 78, 216), 18),
-                ImageAlign = ContentAlignment.MiddleCenter,
-                Size = new Size(38, 34),
-                Location = new Point(16, 16),
-                BackColor = Color.FromArgb(239, 246, 255),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                Visible = false
-            };
-            btnPrinter.FlatAppearance.BorderColor = Color.FromArgb(147, 197, 253);
-            btnPrinter.FlatAppearance.MouseOverBackColor = Color.FromArgb(219, 234, 254);
-            footerPanel.Controls.Add(btnPrinter);
 
-            var lblStatus = new Label { Text = L.T("res.foot_init"), Font = new Font("Segoe UI", 9f), ForeColor = Color.FromArgb(71, 85, 105), Location = new Point(18, 23), Size = new Size(372, 20), AutoSize = false, AutoEllipsis = true };
+            var lblStatus = new Label
+            {
+                Text = L.T("res.foot_init"),
+                Font = new Font("Segoe UI", 8.75f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                Location = new Point(20, 20),
+                Size = new Size(340, 20),
+                AutoSize = false,
+                AutoEllipsis = true
+            };
             footerPanel.Controls.Add(lblStatus);
 
-            var btnRetry = new Button { Text = L.T("res.btn_retry"), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Size = new Size(114, 34), Location = new Point(158, 16), BackColor = Color.FromArgb(37, 99, 235), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Visible = false };
-            btnRetry.FlatAppearance.BorderSize = 0;
+            ModernButton btnPrinter = UiHelpers.MakeBtn("", "icon", 38, 34);
+            btnPrinter.Image = UiHelpers.MakePrinterGlyph(Color.FromArgb(29, 78, 216), 17);
+            btnPrinter.Location = new Point(362, 13);
+            btnPrinter.Visible = false;
+            footerPanel.Controls.Add(btnPrinter);
+
+            ModernButton btnRetry = UiHelpers.MakeBtn(L.T("res.btn_retry"), "primary", 114, 34);
+            btnRetry.Location = new Point(164, 13);
+            btnRetry.Visible = false;
             footerPanel.Controls.Add(btnRetry);
 
-            var btnOpenDir = new Button { Text = L.T("res.btn_opendir"), Font = new Font("Segoe UI", 8.5f), Size = new Size(134, 34), Location = new Point(278, 16), BackColor = Color.FromArgb(241, 245, 249), ForeColor = Color.FromArgb(30, 41, 59), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Visible = false };
-            btnOpenDir.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            ModernButton btnOpenDir = UiHelpers.MakeBtn(L.T("res.btn_opendir"), "outline", 132, 34);
+            btnOpenDir.Location = new Point(284, 13);
+            btnOpenDir.Visible = false;
             btnOpenDir.Click += (s, e) => { try { Process.Start("explorer.exe", workDir); } catch { } };
             footerPanel.Controls.Add(btnOpenDir);
 
-            var btnOpenReport = new Button { Text = L.T("res.btn_open_report"), Font = new Font("Segoe UI", 8.5f), Size = new Size(114, 34), Location = new Point(418, 16), BackColor = Color.FromArgb(241, 245, 249), ForeColor = Color.FromArgb(30, 41, 59), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Visible = false };
-            btnOpenReport.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            ModernButton btnOpenReport = UiHelpers.MakeBtn(L.T("res.btn_open_report"), "outline", 116, 34);
+            btnOpenReport.Location = new Point(422, 13);
+            btnOpenReport.Visible = false;
             footerPanel.Controls.Add(btnOpenReport);
 
-            var btnClose = new Button { Text = L.T("res.btn_close"), Font = new Font("Segoe UI", 9f, FontStyle.Bold), Size = new Size(96, 34), Location = new Point(538, 16), BackColor = Color.FromArgb(226, 232, 240), ForeColor = Color.FromArgb(30, 41, 59), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Visible = false };
-            btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.Click += (s, e) => form.Close();
+            ModernButton btnClose = UiHelpers.MakeBtn(L.T("res.btn_close"), "outline", 96, 34);
+            btnClose.Location = new Point(544, 13);
+            btnClose.Visible = false;
+            btnClose.Click += (s, e) => { allowClose = true; form.Close(); };
             footerPanel.Controls.Add(btnClose);
 
             var lvTip = new ToolTip { InitialDelay = 250, AutoPopDelay = 12000 };
@@ -158,16 +311,19 @@ namespace USBDeploy.UI
 
             form.Controls.Add(listPanel);
             form.Controls.Add(headerPanel);
-            form.Controls.Add(topBar);
             form.Controls.Add(footerPanel);
 
             autoCloseTimer.Tick += (s, e) =>
             {
                 closeRem--;
-                if (closeRem <= 0) { autoCloseTimer.Stop(); form.Close(); return; }
+                if (closeRem <= 0) { autoCloseTimer.Stop(); allowClose = true; form.Close(); return; }
                 lblStatus.Text = L.F("res.foot_autoclose", closeRem);
             };
-            form.FormClosed += (s, e) => { try { autoCloseTimer.Stop(); autoCloseTimer.Dispose(); } catch { } };
+            form.FormClosed += (s, e) =>
+            {
+                try { autoCloseTimer.Stop(); autoCloseTimer.Dispose(); } catch { }
+                try { rowHeightImg.Dispose(); pillFont.Dispose(); boldRowFont.Dispose(); regRowFont.Dispose(); } catch { }
+            };
 
             btnOpenReport.Click += (s, e) =>
             {
@@ -201,34 +357,10 @@ namespace USBDeploy.UI
                 {
                     if (!rowMap.ContainsKey(id)) return;
                     var lvi = rowMap[id];
+                    lvi.Tag = statusCode;
                     lvi.SubItems[1].Text = L.StatusLabel(statusCode);
                     lvi.SubItems[2].Text = detailText ?? "";
-                    switch (statusCode)
-                    {
-                        case "INSTALLING":
-                            lvi.SubItems[1].ForeColor = Color.FromArgb(37, 99, 235);
-                            lvi.SubItems[1].Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                            break;
-                        case "SUCCESS":
-                            lvi.SubItems[1].ForeColor = Color.FromArgb(21, 128, 61);
-                            lvi.SubItems[1].Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                            break;
-                        case "SKIPPED":
-                            lvi.SubItems[1].ForeColor = Color.FromArgb(3, 105, 161);
-                            lvi.SubItems[1].Font = new Font("Segoe UI", 9f, FontStyle.Regular);
-                            break;
-                        case "FAILED":
-                            lvi.SubItems[1].ForeColor = Color.FromArgb(180, 83, 9);
-                            lvi.SubItems[1].Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                            break;
-                        case "ERROR":
-                            lvi.SubItems[1].ForeColor = Color.FromArgb(185, 28, 28);
-                            lvi.SubItems[1].Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-                            break;
-                        default:
-                            lvi.SubItems[1].ForeColor = Color.FromArgb(100, 116, 139);
-                            break;
-                    }
+                    lv.Invalidate(lvi.Bounds);
                     try { lvi.EnsureVisible(); } catch { }
                 }));
             };
@@ -250,17 +382,18 @@ namespace USBDeploy.UI
             Action<List<AppItem>> executeBatchAsync = batchToRun =>
             {
                 phase = "run";
-                form.ControlBox = false;
+                allowClose = false;
+                picHdr.Image = UiHelpers.MakeHeroIcon("copy", "blue", 38);
+                pillSummary.SetPill(L.IsEn ? "Running" : "Đang chạy", "blue", true);
                 btnPrinter.Visible = false;
-                lblStatus.Location = new Point(18, 23);
-                lblStatus.Size = new Size(372, 20);
+                lblStatus.Location = new Point(20, 20);
+                lblStatus.Size = new Size(370, 20);
                 btnRetry.Visible = false;
                 btnOpenDir.Visible = false;
                 btnOpenReport.Visible = false;
                 btnClose.Visible = false;
-                topBar.BackColor = Color.FromArgb(37, 99, 235);
                 lblTitle.Text = L.T("res.title_run");
-                lblTitle.ForeColor = Color.FromArgb(15, 23, 42);
+                lblTitle.ForeColor = Color.FromArgb(29, 78, 216);
                 lblSub.Text = L.T("res.sub_run");
                 lblStatus.Text = L.F("res.foot_proc", batchToRun.Count);
 
@@ -292,19 +425,23 @@ namespace USBDeploy.UI
                         form.BeginInvoke((Action)(() =>
                         {
                             phase = "ok";
-                            form.ControlBox = true;
-                            topBar.BackColor = Color.FromArgb(22, 163, 74);
+                            allowClose = true;
+                            picHdr.Image = UiHelpers.MakeHeroIcon("check", "green", 38);
                             lblTitle.Text = L.T("res.title_ok");
-                            lblTitle.ForeColor = Color.FromArgb(21, 128, 61);
+                            lblTitle.ForeColor = Color.FromArgb(4, 120, 87);
                             lblSub.Text = L.F("res.sub_ok", succ, skip);
+                            pillSummary.SetPill(string.Format("{0} / {1} {2}", succ + skip, orderedItems.Count, L.IsEn ? "Done" : "Hoàn tất"), "green", true);
+
+                            btnPrinter.Location = new Point(362, 13);
                             btnPrinter.Visible = true;
-                            lblStatus.Location = new Point(62, 23);
-                            lblStatus.Size = new Size(330, 20);
-                            btnOpenReport.Location = new Point(400, 16);
-                            btnOpenReport.Size = new Size(132, 34);
+                            lblStatus.Location = new Point(20, 20);
+                            lblStatus.Size = new Size(334, 20);
+                            btnOpenReport.Location = new Point(408, 13);
+                            btnOpenReport.Size = new Size(116, 34);
                             btnOpenReport.Visible = File.Exists(ConfigService.ReportPath);
-                            btnClose.BackColor = Color.FromArgb(22, 163, 74);
-                            btnClose.ForeColor = Color.White;
+                            btnClose.Size = new Size(108, 34);
+                            btnClose.Location = new Point(532, 13);
+                            btnClose.SetKind("green");
                             btnClose.Visible = true;
                             if (cfg.runPrinterAfter)
                             {
@@ -328,23 +465,27 @@ namespace USBDeploy.UI
                         form.BeginInvoke((Action)(() =>
                         {
                             phase = "warn";
-                            form.ControlBox = true;
-                            topBar.BackColor = Color.FromArgb(217, 119, 6);
+                            allowClose = true;
+                            picHdr.Image = UiHelpers.MakeHeroIcon("warn", "amber", 38);
                             lblTitle.Text = L.T("res.title_warn");
                             lblTitle.ForeColor = Color.FromArgb(180, 83, 9);
                             lblSub.Text = L.F("res.sub_warn", probs);
+                            pillSummary.SetPill(string.Format("{0} / {1} OK", succ + skip, orderedItems.Count), "amber", true);
+
+                            btnPrinter.Location = new Point(120, 13);
                             btnPrinter.Visible = true;
-                            lblStatus.Location = new Point(62, 23);
-                            lblStatus.Size = new Size(92, 20);
+                            lblStatus.Location = new Point(20, 20);
+                            lblStatus.Size = new Size(94, 20);
                             lblStatus.Text = L.F("res.foot_warn", succ + skip, probs);
                             btnRetry.Visible = true;
                             btnOpenDir.Visible = true;
-                            btnOpenReport.Location = new Point(418, 16);
-                            btnOpenReport.Size = new Size(114, 34);
+                            btnOpenReport.Location = new Point(422, 13);
+                            btnOpenReport.Size = new Size(116, 34);
                             btnOpenReport.Visible = File.Exists(ConfigService.ReportPath);
                             btnClose.Text = L.T("res.btn_close");
-                            btnClose.BackColor = Color.FromArgb(226, 232, 240);
-                            btnClose.ForeColor = Color.FromArgb(30, 41, 59);
+                            btnClose.Size = new Size(96, 34);
+                            btnClose.Location = new Point(544, 13);
+                            btnClose.SetKind("outline");
                             btnClose.Visible = true;
                         }));
                     }
@@ -406,7 +547,6 @@ namespace USBDeploy.UI
                 try { if (File.Exists(f)) { File.SetAttributes(f, FileAttributes.Normal); File.Delete(f); } } catch { }
             }
 
-            // Immediately remove unlocked installer folders/files inside C:\SetupTemp before self-deleting usb.exe
             if (Directory.Exists(ConfigService.TempDir))
             {
                 try
@@ -424,7 +564,6 @@ namespace USBDeploy.UI
                 catch { }
             }
 
-            // Spawn detached cmd retry loop using ping (never timeout.exe, which aborts when stdin is null)
             string cmdArgs =
                 "/c \"for /L %i in (1,1,15) do (" +
                 "ping -n 2 127.0.0.1 >nul & " +

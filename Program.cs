@@ -47,6 +47,14 @@ namespace USBDeploy
             if (isAutoLogon)
             {
                 SetupConfig cfg = ConfigService.LoadOrRestoreConfig(ConfigService.ConfigPath, ConfigService.BackupConfigPath);
+                if (cfg != null && !string.IsNullOrEmpty(cfg.lang))
+                {
+                    L.SetLanguage(cfg.lang, false);
+                }
+
+                if (!LicenseService.EnsureActivated(exeDir))
+                    return 1;
+
                 if (cfg == null)
                 {
                     UiAction act;
@@ -54,12 +62,11 @@ namespace USBDeploy
                         return 0;
                     ConfigService.SaveConfig(cfg, ConfigService.ConfigPath);
                 }
-                else if (!string.IsNullOrEmpty(cfg.lang))
-                {
-                    L.SetLanguage(cfg.lang, false);
-                }
                 return ProgressForm.RunStage1AndLaunch(exeDir, setupDir, manifest, cfg);
             }
+
+            if (!LicenseService.EnsureActivated(exeDir))
+                return 0;
 
             SetupConfig chosenCfg;
             UiAction action;
